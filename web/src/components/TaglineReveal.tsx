@@ -5,9 +5,7 @@ interface TaglineRevealProps {
 }
 
 /**
- * Mandatory word-by-word scroll-linked tagline reveal (B11).
- * Words start muted (~28% opacity) and illuminate sequentially in reading order
- * via requestAnimationFrame-throttled viewport progress. Respects prefers-reduced-motion.
+ * Word-by-word scroll-linked tagline reveal in pure Gno-inspired monochrome.
  */
 export function TaglineReveal({ text }: TaglineRevealProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -28,7 +26,6 @@ export function TaglineReveal({ text }: TaglineRevealProps) {
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      // Progress from 0 when element enters bottom 85% of viewport to 1 at upper 30%
       const start = vh * 0.88;
       const end = vh * 0.28;
       const raw = (start - rect.top) / (start - end);
@@ -53,7 +50,7 @@ export function TaglineReveal({ text }: TaglineRevealProps) {
   }, [words.length]);
 
   return (
-    <div ref={containerRef} className="mx-auto max-w-[680px] py-20 text-center sm:py-24">
+    <div ref={containerRef} className="mx-auto max-w-[740px] py-16 text-center sm:py-24">
       <p className="text-3xl font-semibold tracking-tight leading-tight sm:text-5xl [text-wrap:balance]">
         {words.map((word, idx) => {
           const lit = idx < activeCount;
@@ -62,7 +59,11 @@ export function TaglineReveal({ text }: TaglineRevealProps) {
             <span
               key={`${word}-${idx}`}
               className={`inline-block transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                lit ? (isHighlight ? "text-[#9fef00]" : "text-[#f5f7f6]") : "text-[#f5f7f6]/25"
+                lit
+                  ? isHighlight
+                    ? "text-white underline decoration-white/30 underline-offset-8"
+                    : "text-[#FAFAFA]"
+                  : "text-white/20"
               }`}
             >
               {word}

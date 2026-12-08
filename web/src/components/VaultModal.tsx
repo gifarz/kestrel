@@ -57,9 +57,9 @@ export function VaultModal({ open, onClose, userState, busy, onFaucet, onDeposit
         </div>
 
         <div className="mb-4">
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[#9fef00]">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-[#ffffff]">
             <Droplets className="h-3.5 w-3.5" /> Testnet Faucet{" "}
-            <code className="rounded bg-[#141716] px-2 py-0.5 text-[10px] text-[#c6d632]">r/kestrel/tokens</code>
+            <code className="rounded bg-[#141414] px-2 py-0.5 text-[10px] text-[#d4d4d4]">r/kestrel/tokens</code>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
             <button
@@ -86,7 +86,7 @@ export function VaultModal({ open, onClose, userState, busy, onFaucet, onDeposit
             <select
               value={asset}
               onChange={(e) => setAsset(e.target.value)}
-              className="rounded-lg border border-white/10 bg-[#080a09] px-3 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+              className="rounded-lg border border-white/10 bg-[#080a09] px-3 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
             >
               <option value="ugnot">GNOT (native)</option>
               <option value="kUSD">kUSD (GRC20)</option>
@@ -97,7 +97,7 @@ export function VaultModal({ open, onClose, userState, busy, onFaucet, onDeposit
               step="any"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              className="font-mono-num rounded-lg border border-white/10 bg-[#080a09] px-3 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+              className="font-mono-num rounded-lg border border-white/10 bg-[#080a09] px-3 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
             />
           </div>
           <div className="grid grid-cols-2 gap-2.5">
@@ -105,7 +105,7 @@ export function VaultModal({ open, onClose, userState, busy, onFaucet, onDeposit
               type="button"
               disabled={busy || amtScaled <= 0}
               onClick={() => onDeposit(asset, amtScaled)}
-              className="pro-btn-lime flex items-center justify-center gap-1.5 py-2 text-xs uppercase disabled:opacity-50"
+              className="pro-btn-white flex items-center justify-center gap-1.5 py-2 text-xs uppercase disabled:opacity-50"
             >
               <ArrowDownToLine className="h-3.5 w-3.5" /> Deposit
             </button>

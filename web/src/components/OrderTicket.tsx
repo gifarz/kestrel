@@ -108,7 +108,7 @@ export function OrderTicket({
   };
 
   return (
-    <div className="flex h-full flex-col justify-between bg-[#0b0e0d]">
+    <div className="flex h-full flex-col justify-between bg-[#0b0b0b]">
       <form onSubmit={handleSubmit} className="flex flex-col p-3">
         {/* Top Mode Tabs (Hyperliquid style underlined tabs) */}
         <div className="mb-3 grid grid-cols-3 border-b border-white/[0.08] text-xs font-medium">
@@ -116,7 +116,7 @@ export function OrderTicket({
             type="button"
             onClick={() => setTab("market")}
             className={`border-b-2 pb-2 transition ${
-              tab === "market" ? "border-[#9fef00] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
+              tab === "market" ? "border-[#ffffff] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
             }`}
           >
             Market
@@ -125,7 +125,7 @@ export function OrderTicket({
             type="button"
             onClick={() => setTab("limit")}
             className={`border-b-2 pb-2 transition ${
-              tab === "limit" ? "border-[#9fef00] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
+              tab === "limit" ? "border-[#ffffff] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
             }`}
           >
             Limit
@@ -134,7 +134,7 @@ export function OrderTicket({
             type="button"
             onClick={() => setTab("grid")}
             className={`flex items-center justify-center gap-1 border-b-2 pb-2 transition ${
-              tab === "grid" ? "border-[#9fef00] text-[#9fef00]" : "border-transparent text-[#848b88] hover:text-[#9fef00]"
+              tab === "grid" ? "border-[#ffffff] text-[#ffffff]" : "border-transparent text-[#848b88] hover:text-[#ffffff]"
             }`}
           >
             <Grid3x3 className="h-3 w-3" /> Grid
@@ -149,7 +149,7 @@ export function OrderTicket({
                 type="button"
                 onClick={() => setSide(0)}
                 className={`rounded py-1.5 transition ${
-                  side === 0 ? "bg-[#22c55e] text-[#050606]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                  side === 0 ? "bg-[#22c55e] text-[#080808]" : "text-[#848b88] hover:text-[#f5f7f6]"
                 }`}
               >
                 Buy / Long
@@ -183,7 +183,7 @@ export function OrderTicket({
                   <button
                     type="button"
                     onClick={() => market.midPrice > 0 && setPriceInput((market.midPrice / PRICE_SCALE).toFixed(priceDecimals))}
-                    className="font-mono-num text-[10px] font-medium text-[#9fef00] hover:underline"
+                    className="font-mono-num text-[10px] font-medium text-[#ffffff] hover:underline"
                   >
                     Mid
                   </button>
@@ -194,7 +194,7 @@ export function OrderTicket({
                     step="any"
                     value={priceInput}
                     onChange={(e) => setPriceInput(e.target.value)}
-                    className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070908] px-2.5 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+                    className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070707] px-2.5 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
                     required
                   />
                   <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[10px] text-[#6d7471]">
@@ -219,7 +219,7 @@ export function OrderTicket({
                     setQtyInput(e.target.value);
                     setPctSlider(0);
                   }}
-                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070908] px-2.5 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070707] px-2.5 py-2 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
                   required
                 />
                 <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[10px] text-[#6d7471]">
@@ -238,7 +238,7 @@ export function OrderTicket({
                 value={pctSlider}
                 onChange={(e) => applyPct(Number(e.target.value))}
                 aria-label="Order size percentage"
-                className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-[#1c201e] accent-[#9fef00]"
+                className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-[#222222] accent-[#ffffff]"
               />
               <div className="mt-1 flex justify-between font-mono-num text-[10px] text-[#6d7471]">
                 {[0, 25, 50, 75, 100].map((v) => (
@@ -246,7 +246,7 @@ export function OrderTicket({
                     key={v}
                     type="button"
                     onClick={() => applyPct(v)}
-                    className={`transition hover:text-[#9fef00] ${pctSlider === v && v > 0 ? "text-[#9fef00]" : ""}`}
+                    className={`transition hover:text-[#ffffff] ${pctSlider === v && v > 0 ? "text-[#ffffff]" : ""}`}
                   >
                     {v}%
                   </button>
@@ -274,8 +274,8 @@ export function OrderTicket({
                       onClick={() => setTif(val)}
                       className={`rounded px-2 py-0.5 font-mono-num text-[10px] transition ${
                         tif === val
-                          ? "bg-[#9fef00]/15 font-semibold text-[#9fef00]"
-                          : "bg-[#141716] text-[#848b88] hover:text-[#f5f7f6]"
+                          ? "bg-[#ffffff]/15 font-semibold text-[#ffffff]"
+                          : "bg-[#141414] text-[#848b88] hover:text-[#f5f7f6]"
                       }`}
                     >
                       {label}
@@ -291,7 +291,7 @@ export function OrderTicket({
               disabled={busy}
               className={`w-full rounded-md py-2.5 text-xs font-semibold tracking-wide transition active:scale-[0.98] disabled:opacity-50 ${
                 side === 0
-                  ? "bg-[#22c55e] text-[#050606] hover:brightness-110"
+                  ? "bg-[#22c55e] text-[#080808] hover:brightness-110"
                   : "bg-[#ef4444] text-white hover:brightness-110"
               }`}
             >
@@ -310,7 +310,7 @@ export function OrderTicket({
               </div>
               <div className="flex justify-between">
                 <span className="text-[#6d7471]">VolGuard Fees</span>
-                <span className="font-mono-num text-[#9fef00]">
+                <span className="font-mono-num text-[#ffffff]">
                   {volRegime.takerFeeBps} / {volRegime.makerFeeBps} bps
                 </span>
               </div>
@@ -323,8 +323,8 @@ export function OrderTicket({
         ) : (
           /* Atomic 1-TX Grid */
           <>
-            <div className="mb-3 rounded-md border border-[#9fef00]/25 bg-[#9fef00]/8 p-2.5 text-[11px] text-[#d5dad7]">
-              <div className="flex items-center gap-1.5 font-semibold text-[#9fef00]">
+            <div className="mb-3 rounded-md border border-[#ffffff]/25 bg-[#ffffff]/8 p-2.5 text-[11px] text-[#d5dad7]">
+              <div className="flex items-center gap-1.5 font-semibold text-[#ffffff]">
                 <Zap className="h-3.5 w-3.5" /> Atomic 1-TX Grid MM
               </div>
               <p className="mt-1 text-[#848b88]">
@@ -341,7 +341,7 @@ export function OrderTicket({
                   step="any"
                   value={gridLower}
                   onChange={(e) => setGridLower(e.target.value)}
-                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070908] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070707] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
                   required
                 />
               </label>
@@ -352,7 +352,7 @@ export function OrderTicket({
                   step="any"
                   value={gridUpper}
                   onChange={(e) => setGridUpper(e.target.value)}
-                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070908] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070707] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
                   required
                 />
               </label>
@@ -367,7 +367,7 @@ export function OrderTicket({
                   max={20}
                   value={gridLevels}
                   onChange={(e) => setGridLevels(e.target.value)}
-                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070908] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070707] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
                   required
                 />
               </label>
@@ -378,7 +378,7 @@ export function OrderTicket({
                   step="any"
                   value={gridQty}
                   onChange={(e) => setGridQty(e.target.value)}
-                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070908] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
+                  className="font-mono-num w-full rounded-md border border-white/[0.09] bg-[#070707] px-2 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#ffffff]"
                   required
                 />
               </label>
@@ -387,7 +387,7 @@ export function OrderTicket({
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-md bg-[#9fef00] py-2.5 text-xs font-semibold text-[#050606] transition hover:bg-[#b2ff1f] disabled:opacity-50"
+              className="w-full rounded-md bg-[#ffffff] py-2.5 text-xs font-semibold text-[#080808] transition hover:bg-[#e5e5e5] disabled:opacity-50"
             >
               {busy ? "Deploying..." : `Deploy ${gridLevels}-Level Grid`}
             </button>
@@ -418,9 +418,9 @@ export function OrderTicket({
         <button
           type="button"
           onClick={onOpenVault}
-          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.1] bg-[#141716] py-1.5 text-xs font-medium text-[#f5f7f6] transition hover:border-[#9fef00]/50 hover:text-[#9fef00]"
+          className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.1] bg-[#141414] py-1.5 text-xs font-medium text-[#f5f7f6] transition hover:border-[#ffffff]/50 hover:text-[#ffffff]"
         >
-          <Landmark className="h-3.5 w-3.5 text-[#9fef00]" /> Deposit / Withdraw / Faucet
+          <Landmark className="h-3.5 w-3.5 text-[#ffffff]" /> Deposit / Withdraw / Faucet
         </button>
       </div>
     </div>

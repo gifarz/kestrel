@@ -1,29 +1,28 @@
 /**
- * Subtle institutional obsidian backdrop with ambient lime-olive radial spotlight
- * and crisp hairline grid — matches prop-trading terminal clarity with zero visual noise.
+ * Subtle monochrome Gno-inspired obsidian backdrop with soft white radial glow
+ * and fine vertical architectural hairlines (matching Traders Hub structure).
  */
 export function TradingBackdrop() {
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050606]" aria-hidden="true">
-      {/* Subtle top-center ambient lime-olive spotlight */}
+    <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#080808]" aria-hidden="true">
+      {/* Subtle monochrome top-center spotlight */}
       <div
-        className="absolute left-1/2 -top-[220px] h-[560px] w-[1080px] -translate-x-1/2 rounded-full"
+        className="absolute left-1/2 -top-[240px] h-[540px] w-[1040px] -translate-x-1/2 rounded-full"
         style={{
           background:
-            "radial-gradient(ellipse 60% 55% at 50% 50%, rgba(159, 239, 0, 0.13) 0%, rgba(107, 168, 0, 0.05) 45%, transparent 75%)",
-          filter: "blur(48px)",
+            "radial-gradient(ellipse 60% 55% at 50% 50%, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 45%, transparent 75%)",
+          filter: "blur(52px)",
         }}
       />
 
-      {/* Faint architectural trading grid */}
+      {/* Fine vertical architectural hairlines */}
       <div
-        className="absolute inset-0 opacity-[0.045]"
+        className="absolute inset-0 opacity-[0.04]"
         style={{
-          backgroundImage:
-            "linear-gradient(to right, rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.6) 1px, transparent 1px)",
-          backgroundSize: "64px 64px",
-          maskImage: "radial-gradient(ellipse 75% 55% at 50% 18%, black 20%, transparent 80%)",
-          WebkitMaskImage: "radial-gradient(ellipse 75% 55% at 50% 18%, black 20%, transparent 80%)",
+          backgroundImage: "linear-gradient(to right, rgba(255,255,255,0.75) 1px, transparent 1px)",
+          backgroundSize: "120px 100%",
+          maskImage: "radial-gradient(ellipse 80% 60% at 50% 20%, black 25%, transparent 80%)",
+          WebkitMaskImage: "radial-gradient(ellipse 80% 60% at 50% 20%, black 25%, transparent 80%)",
         }}
       />
     </div>

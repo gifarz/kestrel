@@ -34,14 +34,14 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
   const spreadAbs = orderbook.bestAsk > 0 && orderbook.bestBid > 0 ? orderbook.bestAsk - orderbook.bestBid : 0;
 
   return (
-    <div className="flex h-full flex-col bg-[#0b0e0d]">
+    <div className="flex h-full flex-col bg-[#0b0b0b]">
       {/* Hyperliquid Order Book / Trades Tab Header */}
       <div className="grid grid-cols-2 border-b border-white/[0.08] text-xs font-medium">
         <button
           type="button"
           onClick={() => setTab("book")}
           className={`border-b-2 py-2.5 transition ${
-            tab === "book" ? "border-[#9fef00] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
+            tab === "book" ? "border-[#ffffff] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
           }`}
         >
           Order Book
@@ -50,7 +50,7 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
           type="button"
           onClick={() => setTab("trades")}
           className={`border-b-2 py-2.5 transition ${
-            tab === "trades" ? "border-[#9fef00] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
+            tab === "trades" ? "border-[#ffffff] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
           }`}
         >
           Trades
@@ -98,7 +98,7 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
           <div className="my-2 flex items-center justify-between border-y border-white/[0.07] bg-[#111514] px-2 py-1.5 font-mono-num text-[11px]">
             <span className="text-[#848b88]">Spread</span>
             <span className="font-semibold text-[#f5f7f6]">{fmtScaled(spreadAbs, priceDecimals)}</span>
-            <span className="text-[#9fef00]">{(orderbook.spreadBps / 100).toFixed(2)}%</span>
+            <span className="text-[#ffffff]">{(orderbook.spreadBps / 100).toFixed(2)}%</span>
           </div>
 
           {/* Bids */}

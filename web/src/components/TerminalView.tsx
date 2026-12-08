@@ -6,12 +6,12 @@ import {
   Trash2,
   RefreshCw,
   ExternalLink,
-  TrendingUp,
   ChevronDown,
   ShieldCheck,
   CandlestickChart,
   AreaChart,
 } from "lucide-react";
+import { KestrelLogo } from "./KestrelLogo";
 import { PriceChart } from "./PriceChart";
 import { DepthChart } from "./DepthChart";
 import { OrderbookPanel } from "./OrderbookPanel";
@@ -201,19 +201,17 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     });
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#050606] text-[#f5f7f6]">
+    <div className="flex min-h-screen flex-col bg-[#080808] text-[#f5f7f6]">
       {/* === 1. HYPERLIQUID-STYLE 44PX TOP NAV BAR === */}
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#080a09] px-3 text-xs">
         <div className="flex items-center gap-5">
-          <button onClick={onBackHome} className="flex items-center gap-2 font-semibold tracking-wider uppercase">
-            <span className="flex h-6 w-6 items-center justify-center rounded border border-[#9fef00]/50 bg-[#9fef00]/12">
-              <TrendingUp className="h-3.5 w-3.5 text-[#9fef00]" />
-            </span>
-            <span>Kestrel</span>
+          <button onClick={onBackHome} className="flex items-center gap-2 font-semibold tracking-tight">
+            <KestrelLogo size={24} variant="dark" />
+            <span className="text-sm text-white">kestrel</span>
           </button>
 
           <nav className="hidden items-center gap-4 text-[11px] font-medium md:flex">
-            <span className="text-[#9fef00]">Trade</span>
+            <span className="text-[#ffffff]">Trade</span>
             <button onClick={onBackHome} className="text-[#848b88] transition hover:text-[#f5f7f6]">
               Overview
             </button>
@@ -248,7 +246,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                 setWalletAddr(sim.traderAddress);
               }}
               className={`rounded px-2 py-0.5 font-medium transition ${
-                mode === "sim" ? "bg-[#222725] text-[#c6d632]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                mode === "sim" ? "bg-[#222725] text-[#d4d4d4]" : "text-[#848b88] hover:text-[#f5f7f6]"
               }`}
             >
               Sim
@@ -259,7 +257,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                 if (!adenaConnected) setWalletAddr(LIVE_DEFAULT_VIEW_ADDR);
               }}
               className={`flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
-                mode === "live" ? "bg-[#9fef00]/15 text-[#9fef00]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                mode === "live" ? "bg-[#ffffff]/15 text-[#ffffff]" : "text-[#848b88] hover:text-[#f5f7f6]"
               }`}
             >
               <Radio className="h-3 w-3" /> onyx-1
@@ -268,14 +266,14 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
           <button
             onClick={() => setVaultOpen(true)}
-            className="hidden items-center gap-1 rounded border border-white/[0.1] bg-[#111514] px-2.5 py-1 text-[11px] font-medium text-[#f5f7f6] hover:border-[#9fef00]/40 sm:inline-flex"
+            className="hidden items-center gap-1 rounded border border-white/[0.1] bg-[#111514] px-2.5 py-1 text-[11px] font-medium text-[#f5f7f6] hover:border-[#ffffff]/40 sm:inline-flex"
           >
-            <Landmark className="h-3 w-3 text-[#9fef00]" /> Deposit
+            <Landmark className="h-3 w-3 text-[#ffffff]" /> Deposit
           </button>
 
           <button
             onClick={handleConnectAdena}
-            className="inline-flex items-center gap-1.5 rounded bg-[#9fef00] px-3 py-1 text-[11px] font-semibold text-[#050606] transition hover:bg-[#b2ff1f]"
+            className="inline-flex items-center gap-1.5 rounded bg-[#ffffff] px-3 py-1 text-[11px] font-semibold text-[#080808] transition hover:bg-[#e5e5e5]"
           >
             <Wallet className="h-3 w-3" />
             {adenaConnected ? `${walletAddr.slice(0, 7)}...${walletAddr.slice(-4)}` : "Connect"}
@@ -292,7 +290,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       </header>
 
       {/* === 2. HYPERLIQUID-STYLE 48PX MARKET TICKER BAR === */}
-      <div className="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] bg-[#0b0e0d] px-3 py-2 text-xs">
+      <div className="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] bg-[#0b0b0b] px-3 py-2 text-xs">
         {/* Pair Dropdown */}
         <div className="relative">
           <button
@@ -301,7 +299,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             className="flex items-center gap-2 rounded bg-[#141817] px-2.5 py-1 text-sm font-semibold text-[#f5f7f6] hover:bg-[#1c211f]"
           >
             <span>{activeMarket.id}</span>
-            <span className="rounded bg-[#9fef00]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#9fef00]">SPOT</span>
+            <span className="rounded bg-[#ffffff]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#ffffff]">SPOT</span>
             <ChevronDown className="h-3.5 w-3.5 text-[#848b88]" />
           </button>
 
@@ -319,7 +317,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                       setMarketMenuOpen(false);
                     }}
                     className={`flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-xs transition ${
-                      m.id === activeMarketId ? "bg-[#1a201e] text-[#9fef00]" : "text-[#f5f7f6] hover:bg-white/[0.05]"
+                      m.id === activeMarketId ? "bg-[#1a201e] text-[#ffffff]" : "text-[#f5f7f6] hover:bg-white/[0.05]"
                     }`}
                   >
                     <span className="font-semibold">{m.id}</span>
@@ -338,7 +336,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
         <div>
           <div className="text-[10px] text-[#6d7471]">Oracle TWAP</div>
-          <div className="font-mono-num font-medium text-[#9fef00]">{fmtScaled(activeMarket.twap, priceDecimals)}</div>
+          <div className="font-mono-num font-medium text-[#ffffff]">{fmtScaled(activeMarket.twap, priceDecimals)}</div>
         </div>
         <div>
           <div className="text-[10px] text-[#6d7471]">Best Bid / Ask</div>
@@ -350,7 +348,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
         <div>
           <div className="text-[10px] text-[#6d7471]">Spread</div>
-          <div className="font-mono-num text-[#c6d632]">{activeMarket.spreadBps} bps</div>
+          <div className="font-mono-num text-[#d4d4d4]">{activeMarket.spreadBps} bps</div>
         </div>
         <div>
           <div className="text-[10px] text-[#6d7471]">Volume</div>
@@ -361,7 +359,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         <div className="hidden sm:block">
           <div className="text-[10px] text-[#6d7471]">VolGuard Hook</div>
           <div className="font-mono-num flex items-center gap-1.5">
-            <span className="text-[#9fef00]">{volRegime.regime}</span>
+            <span className="text-[#ffffff]">{volRegime.regime}</span>
             <span className="text-[#848b88]">
               ({volRegime.takerFeeBps} / {volRegime.makerFeeBps} bps)
             </span>
@@ -374,7 +372,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         <div
           className={`animate-pro-toast fixed top-14 right-4 z-50 rounded-md border px-3.5 py-2 text-xs font-medium shadow-2xl ${
             toast.kind === "ok"
-              ? "border-[#9fef00]/50 bg-[#0d140a] text-[#9fef00]"
+              ? "border-[#ffffff]/50 bg-[#161616] text-[#ffffff]"
               : "border-[#ef4444]/50 bg-[#1a0909] text-[#fca5a5]"
           }`}
         >
@@ -387,14 +385,14 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         {/* LEFT COLUMN (Chart + Bottom Account/Orders Panel) */}
         <div className="flex flex-col gap-[1px] bg-white/[0.08] lg:col-span-7">
           {/* Chart Container */}
-          <div className="flex flex-col bg-[#0b0e0d]">
+          <div className="flex flex-col bg-[#0b0b0b]">
             <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-1.5 text-[11px]">
               <div className="flex items-center gap-3 font-medium">
                 <button
                   type="button"
                   onClick={() => setChartMode("candles")}
                   className={`inline-flex items-center gap-1.5 transition ${
-                    chartMode === "candles" ? "text-[#9fef00]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                    chartMode === "candles" ? "text-[#ffffff]" : "text-[#848b88] hover:text-[#f5f7f6]"
                   }`}
                 >
                   <CandlestickChart className="h-3.5 w-3.5" /> Price
@@ -403,7 +401,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   type="button"
                   onClick={() => setChartMode("depth")}
                   className={`inline-flex items-center gap-1.5 transition ${
-                    chartMode === "depth" ? "text-[#9fef00]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                    chartMode === "depth" ? "text-[#ffffff]" : "text-[#848b88] hover:text-[#f5f7f6]"
                   }`}
                 >
                   <AreaChart className="h-3.5 w-3.5" /> Depth
@@ -422,7 +420,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           </div>
 
           {/* Bottom Tabbed Account Panel */}
-          <div className="flex flex-1 flex-col bg-[#0b0e0d]">
+          <div className="flex flex-1 flex-col bg-[#0b0b0b]">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3 text-[11px] font-medium">
               <div className="flex items-center gap-5">
                 {(
@@ -439,7 +437,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                     onClick={() => setBottomTab(key)}
                     className={`border-b-2 py-2.5 transition ${
                       bottomTab === key
-                        ? "border-[#9fef00] text-[#f5f7f6]"
+                        ? "border-[#ffffff] text-[#f5f7f6]"
                         : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
                     }`}
                   >
@@ -517,7 +515,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                           <td className="text-right">
                             <button
                               onClick={() => setVaultOpen(true)}
-                              className="font-sans text-[11px] font-medium text-[#9fef00] hover:underline"
+                              className="font-sans text-[11px] font-medium text-[#ffffff] hover:underline"
                             >
                               Deposit / Withdraw
                             </button>
@@ -562,7 +560,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                 <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                   <div className="rounded border border-white/[0.07] bg-[#080a09] p-3">
                     <div className="text-[10px] text-[#6d7471]">Active Regime</div>
-                    <div className="font-mono-num mt-1 font-semibold text-[#9fef00]">{volRegime.regime}</div>
+                    <div className="font-mono-num mt-1 font-semibold text-[#ffffff]">{volRegime.regime}</div>
                   </div>
                   <div className="rounded border border-white/[0.07] bg-[#080a09] p-3">
                     <div className="text-[10px] text-[#6d7471]">EWMA Volatility</div>
@@ -576,7 +574,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   </div>
                   <div className="rounded border border-white/[0.07] bg-[#080a09] p-3">
                     <div className="text-[10px] text-[#6d7471]">Circuit Breaker</div>
-                    <div className="font-mono-num mt-1 font-semibold text-[#c6d632]">
+                    <div className="font-mono-num mt-1 font-semibold text-[#d4d4d4]">
                       ±{volRegime.circuitBreakerBps / 100}% ({volRegime.ordersBlocked} blocked)
                     </div>
                   </div>
@@ -622,7 +620,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             {mode === "live" ? "Online · onyx-1" : "Sim Mode"}
           </span>
           <span className="hidden items-center gap-1 sm:inline-flex">
-            <ShieldCheck className="h-3 w-3 text-[#9fef00]" /> VolGuard {volRegime.regime}
+            <ShieldCheck className="h-3 w-3 text-[#ffffff]" /> VolGuard {volRegime.regime}
           </span>
         </div>
         <div className="flex items-center gap-4">
@@ -631,7 +629,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             href={`https://onyx.testnets.gno.land/r/${namespace}/dex`}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[#9fef00]"
+            className="hover:text-[#ffffff]"
           >
             onyx.testnets.gno.land
           </a>

@@ -1,20 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --bg-obsidian: #050606;
-  --surface-card: #0d0f0e;
-  --surface-elevated: #141716;
-  --surface-track: #1c201e;
-  --text-primary: #f5f7f6;
-  --text-muted: #848b88;
-  --text-dim: #5d6360;
-  --accent-lime: #9fef00;
-  --accent-lime-hover: #b2ff1f;
-  --accent-olive: #c6d632;
+  --bg-obsidian: #080808;
+  --bg-pure-black: #000000;
+  --bg-light: #ffffff;
+  --bg-light-subtle: #f5f5f5;
+  --surface-card: #101010;
+  --surface-elevated: #171717;
+  --surface-track: #222222;
+  --text-primary: #fafafa;
+  --text-muted: #9a9a9a;
+  --text-dim: #666666;
+  --accent-white: #ffffff;
+  --accent-white-hover: #e5e5e5;
   --bid-green: #22c55e;
   --ask-red: #ef4444;
-  --border-hairline: rgba(255, 255, 255, 0.08);
-  --border-lime: rgba(159, 239, 0, 0.28);
+  --border-hairline: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.22);
   --ease-pro: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -33,21 +35,19 @@
   }
 }
 
-/* --- Institutional Prop-Trading Surfaces --- */
+/* --- Monochrome Institutional Surfaces (Gno.land B&W Aesthetic) --- */
 
 .pro-shell {
   position: relative;
-  border-radius: 16px;
+  border-radius: 18px;
   background: var(--surface-card);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow:
-    0 24px 70px rgba(0, 0, 0, 0.85),
-    0 0 80px -30px rgba(159, 239, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85);
 }
 
 .pro-card {
   position: relative;
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface-card);
   border: 1px solid var(--border-hairline);
   transition:
@@ -57,44 +57,77 @@
 }
 
 .pro-card:hover {
-  border-color: rgba(159, 239, 0, 0.28);
+  border-color: rgba(255, 255, 255, 0.26);
 }
 
 .pro-card-lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 36px -20px rgba(159, 239, 0, 0.24);
+  box-shadow: 0 18px 40px -24px rgba(255, 255, 255, 0.16);
 }
 
-/* --- Electric Lime & Outlined Institutional Pill Buttons --- */
+.pro-card-light {
+  position: relative;
+  border-radius: 18px;
+  background: #f6f6f6;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  transition:
+    transform 260ms var(--ease-pro),
+    border-color 220ms var(--ease-pro),
+    box-shadow 260ms var(--ease-pro);
+}
 
-.pro-btn-lime {
+.pro-card-light:hover {
+  border-color: rgba(0, 0, 0, 0.22);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px -22px rgba(0, 0, 0, 0.18);
+}
+
+/* --- High-Contrast Monochrome Pill Buttons --- */
+
+.pro-btn-white {
   position: relative;
   overflow: hidden;
   border-radius: 9999px;
-  background-color: var(--accent-lime);
-  color: #090b0a;
+  background-color: #ffffff;
+  color: #080808;
   font-weight: 600;
-  box-shadow: 0 0 24px -6px rgba(159, 239, 0, 0.55);
   transition:
     background-color 200ms var(--ease-pro),
     transform 180ms var(--ease-pro),
     box-shadow 220ms var(--ease-pro);
 }
 
-.pro-btn-lime:hover:not(:disabled) {
-  background-color: var(--accent-lime-hover);
-  box-shadow: 0 0 32px -4px rgba(159, 239, 0, 0.78);
+.pro-btn-white:hover:not(:disabled) {
+  background-color: #e6e6e6;
   transform: translateY(-1px);
+  box-shadow: 0 10px 28px -10px rgba(255, 255, 255, 0.4);
 }
 
-.pro-btn-lime:active:not(:disabled) {
+.pro-btn-white:active:not(:disabled) {
   transform: scale(0.98);
+}
+
+.pro-btn-black {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: #080808;
+  color: #ffffff;
+  font-weight: 600;
+  transition:
+    background-color 200ms var(--ease-pro),
+    transform 180ms var(--ease-pro);
+}
+
+.pro-btn-black:hover:not(:disabled) {
+  background-color: #1f1f1f;
+  transform: translateY(-1px);
 }
 
 .pro-btn-outline {
   border-radius: 9999px;
-  background: rgba(20, 23, 22, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   color: var(--text-primary);
   transition:
     border-color 200ms var(--ease-pro),
@@ -103,8 +136,8 @@
 }
 
 .pro-btn-outline:hover:not(:disabled) {
-  border-color: rgba(159, 239, 0, 0.5);
-  background: #181c1a;
+  border-color: rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .pro-btn-outline:active:not(:disabled) {
@@ -127,7 +160,7 @@
 @keyframes proRise {
   from {
     opacity: 0;
-    transform: translateY(22px);
+    transform: translateY(20px);
   }
   to {
     opacity: 1;

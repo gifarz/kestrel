@@ -92,14 +92,14 @@ export function PriceChart({ market, trades, priceDecimals }: PriceChartProps) {
               type="button"
               onClick={() => setTf(item)}
               className={`rounded px-2 py-0.5 font-mono-num transition ${
-                tf === item ? "bg-[#9fef00]/15 font-semibold text-[#9fef00]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                tf === item ? "bg-[#ffffff]/15 font-semibold text-[#ffffff]" : "text-[#848b88] hover:text-[#f5f7f6]"
               }`}
             >
               {item}
             </button>
           ))}
           <span className="ml-2 hidden text-[#5d6360] sm:inline">|</span>
-          <span className="ml-1 hidden font-mono-num text-[10px] text-[#9fef00] sm:inline">TWAP Overlay</span>
+          <span className="ml-1 hidden font-mono-num text-[10px] text-[#ffffff] sm:inline">TWAP Overlay</span>
         </div>
 
         {lastCandle && (
@@ -150,13 +150,13 @@ export function PriceChart({ market, trades, priceDecimals }: PriceChartProps) {
                 y1={twapY}
                 x2={width - padRight}
                 y2={twapY}
-                stroke="#9fef00"
+                stroke="#ffffff"
                 strokeOpacity="0.65"
                 strokeDasharray="3 3"
                 strokeWidth="1"
               />
-              <rect x={width - padRight + 2} y={twapY - 8} width="64" height="16" rx="3" fill="#9fef00" />
-              <text x={width - padRight + 6} y={twapY + 3.5} fill="#050606" fontSize="9.5" fontWeight="600" fontFamily="Geist Mono, monospace">
+              <rect x={width - padRight + 2} y={twapY - 8} width="64" height="16" rx="3" fill="#ffffff" />
+              <text x={width - padRight + 6} y={twapY + 3.5} fill="#080808" fontSize="9.5" fontWeight="600" fontFamily="Geist Mono, monospace">
                 {fmtScaled(market.twap, priceDecimals)}
               </text>
             </g>

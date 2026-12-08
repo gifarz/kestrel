@@ -88,7 +88,7 @@ export function DepthChart({ orderbook, priceDecimals }: DepthChartProps) {
           </>
         )}
 
-        <text x={centerX} y={16} textAnchor="middle" fill="#9fef00" fontSize="11" fontFamily="Geist Mono, monospace">
+        <text x={centerX} y={16} textAnchor="middle" fill="#ffffff" fontSize="11" fontFamily="Geist Mono, monospace">
           MID {fmtScaled(midPrice, priceDecimals)} · SPREAD {spreadBps} bps
         </text>
         {bids[0] && (
