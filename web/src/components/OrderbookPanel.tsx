@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { assetLabel, fmtScaled, type MarketInfo, type OrderbookData, type TradeFill } from "../lib/types";
+import { useMemo, useState } from "react";
+import { PRICE_SCALE, assetLabel, fmtScaled, type BookLevel, type MarketInfo, type OrderbookData, type TradeFill } from "../lib/types";
 
 interface OrderbookPanelProps {
   market: MarketInfo;
@@ -9,28 +9,61 @@ interface OrderbookPanelProps {
   onSelectPrice: (priceScaled: number) => void;
 }
 
+const GROUP_MULTS = [1, 5, 10, 50] as const;
+
+function aggregateLevels(levels: BookLevel[], step: number, side: "bid" | "ask"): BookLevel[] {
+  if (step <= 1) return levels;
+  const map = new Map<number, BookLevel>();
+  for (const lvl of levels) {
+    const bucket = side === "bid" ? Math.floor(lvl.price / step) * step : Math.ceil(lvl.price / step) * step;
+    const prev = map.get(bucket);
+    if (prev) {
+      prev.qty += lvl.qty;
+      prev.orders += lvl.orders;
+    } else {
+      map.set(bucket, { price: bucket, qty: lvl.qty, orders: lvl.orders });
+    }
+  }
+  const out = Array.from(map.values());
+  return side === "bid" ? out.sort((a, b) => b.price - a.price) : out.sort((a, b) => a.price - b.price);
+}
+
 /**
  * Institutional middle column: Order Book / Trades tabbed panel
- * with right-aligned cumulative depth bars and internal scroll for 100dvh locking.
+ * with Tick Grouping selector, Bid/Ask Liquidity Imbalance bar, and cumulative depth bars.
  */
 export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSelectPrice }: OrderbookPanelProps) {
   const [tab, setTab] = useState<"book" | "trades">("book");
+  const [groupMult, setGroupMult] = useState<number>(1);
 
-  const asksAsc = orderbook.asks.slice(0, 11);
-  let askCum = 0;
-  const asksWithCum = asksAsc.map((l) => {
-    askCum += l.qty;
-    return { ...l, cum: askCum };
-  });
-  const asksDisplay = [...asksWithCum].reverse();
+  const tickStep = Math.max(1, (market.tickSize || 1_000) * groupMult);
 
-  let bidCum = 0;
-  const bidsDisplay = orderbook.bids.slice(0, 11).map((l) => {
-    bidCum += l.qty;
-    return { ...l, cum: bidCum };
-  });
+  const { asksDisplay, bidsDisplay, maxCum, bidPct, askPct } = useMemo(() => {
+    const groupedAsks = aggregateLevels(orderbook.asks, tickStep, "ask").slice(0, 10);
+    let aCum = 0;
+    const asksWithCum = groupedAsks.map((l) => {
+      aCum += l.qty;
+      return { ...l, cum: aCum };
+    });
 
-  const maxCum = Math.max(askCum, bidCum, 1);
+    const groupedBids = aggregateLevels(orderbook.bids, tickStep, "bid").slice(0, 10);
+    let bCum = 0;
+    const bidsWithCum = groupedBids.map((l) => {
+      bCum += l.qty;
+      return { ...l, cum: bCum };
+    });
+
+    const totalVol = aCum + bCum;
+    const bPct = totalVol > 0 ? Math.round((bCum / totalVol) * 100) : 50;
+    return {
+      asksDisplay: [...asksWithCum].reverse(),
+      bidsDisplay: bidsWithCum,
+      maxCum: Math.max(aCum, bCum, 1),
+      bidPct: bPct,
+      askPct: 100 - bPct,
+    };
+  }, [orderbook.asks, orderbook.bids, tickStep]);
+
   const spreadAbs = orderbook.bestAsk > 0 && orderbook.bestBid > 0 ? orderbook.bestAsk - orderbook.bestBid : 0;
 
   return (
@@ -59,6 +92,31 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
 
       {tab === "book" ? (
         <div className="flex min-h-0 flex-1 flex-col p-2.5">
+          {/* Tick Grouping & Liquidity Imbalance Header */}
+          <div className="mb-2 flex shrink-0 items-center justify-between gap-2">
+            <div className="flex flex-1 items-center gap-1.5">
+              <span className="font-mono-num text-[9.5px] text-[#22c55e]">{bidPct}%</span>
+              <div className="flex h-1.5 flex-1 overflow-hidden rounded-full bg-[#1a1a20]">
+                <div className="h-full bg-[#22c55e] transition-all duration-300" style={{ width: `${bidPct}%` }} />
+                <div className="h-full bg-[#ef4444] transition-all duration-300" style={{ width: `${askPct}%` }} />
+              </div>
+              <span className="font-mono-num text-[9.5px] text-[#ef4444]">{askPct}%</span>
+            </div>
+
+            <select
+              aria-label="Order book tick grouping"
+              value={groupMult}
+              onChange={(e) => setGroupMult(Number(e.target.value))}
+              className="font-mono-num rounded border border-white/[0.1] bg-[#131317] px-1.5 py-0.5 text-[10px] text-[#d4d4d8] outline-none hover:border-white/30"
+            >
+              {GROUP_MULTS.map((m) => (
+                <option key={m} value={m}>
+                  {((market.tickSize || 1_000) * m / PRICE_SCALE).toFixed(priceDecimals)}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="grid shrink-0 grid-cols-3 pb-1.5 text-[10px] font-medium text-[#71717a]">
             <span>Price ({assetLabel(market.quoteAsset)})</span>
             <span className="text-right">Size ({assetLabel(market.baseAsset)})</span>

@@ -13,14 +13,20 @@ import {
   Sparkles,
   X,
   HelpCircle,
+  Activity,
+  Bot,
+  Command,
 } from "lucide-react";
 import { KestrelLogo } from "./KestrelLogo";
 import { PriceChart } from "./PriceChart";
 import { DepthChart } from "./DepthChart";
 import { OrderbookPanel } from "./OrderbookPanel";
-import { OrderTicket } from "./OrderTicket";
+import { OrderTicket, type GridPreset } from "./OrderTicket";
 import { VaultModal } from "./VaultModal";
 import { TerminalGuideModal } from "./TerminalGuideModal";
+import { AiCopilotPanel } from "./AiCopilotPanel";
+import { CommandPalette } from "./CommandPalette";
+import { OnChainProofModal } from "./OnChainProofModal";
 import { DEFAULT_LIVE_CONFIG, KestrelLiveClient, LIVE_DEFAULT_VIEW_ADDR } from "../lib/gnoClient";
 import { KestrelSimEngine } from "../lib/simEngine";
 import {
@@ -42,7 +48,7 @@ interface TerminalViewProps {
 }
 
 type ChartMode = "candles" | "depth";
-type BottomTab = "orders" | "balances" | "fills" | "hook";
+type BottomTab = "orders" | "balances" | "fills" | "hook" | "copilot";
 
 interface ToastState {
   kind: "ok" | "err";
@@ -72,7 +78,13 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [chartMode, setChartMode] = useState<ChartMode>("candles");
   const [bottomTab, setBottomTab] = useState<BottomTab>("orders");
   const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
+  const [gridPreset, setGridPreset] = useState<GridPreset | null>(null);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [proofOpen, setProofOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [liveFlow, setLiveFlow] = useState(false);
+  const [rpcHeight, setRpcHeight] = useState<number | null>(null);
+  const [rpcLatencyMs, setRpcLatencyMs] = useState<number | null>(null);
   const [guideOpen, setGuideOpen] = useState(() => {
     try {
       return window.localStorage.getItem("kestrel_terminal_guide_seen") !== "1";
@@ -156,6 +168,58 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Global Cmd+K / Ctrl+K Command Palette shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Live onyx-1 block height & RPC latency heartbeat (every 12s)
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      try {
+        const st = await liveClient.getRpcStatus();
+        if (!active) return;
+        setRpcHeight(st.height);
+        setRpcLatencyMs(st.latencyMs);
+      } catch {
+        // ignore transient RPC status failure
+      }
+    };
+    poll();
+    const timer = window.setInterval(poll, 12_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [liveClient]);
+
+  // Optional Sandbox Autonomous Market Flow (fills resting limit & grid orders live)
+  useEffect(() => {
+    if (mode !== "sim" || !liveFlow) return;
+    const timer = window.setInterval(() => {
+      const evt = sim.simulateExternalFlow(activeMarketId);
+      if (evt) {
+        setMarkets(sim.getMarkets());
+        setOrderbook(sim.getOrderbook(activeMarketId, 12));
+        setTrades(sim.getTrades(activeMarketId, 24));
+        setUserState(sim.getUserState());
+        setVolRegime(sim.getVolRegime(activeMarketId));
+        if (evt.filledUser) {
+          showToast("ok", evt.summary);
+        }
+      }
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [mode, liveFlow, sim, activeMarketId, showToast]);
 
   const activeMarket = markets.find((m) => m.id === activeMarketId) || markets[0];
   const priceDecimals = activeMarketId === "kBTC-kUSD" ? 2 : 4;
@@ -328,6 +392,16 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               type="button"
               onClick={() => {
                 setMarketMenuOpen(false);
+                setProofOpen(true);
+              }}
+              className="inline-flex items-center gap-1 text-[#8e8e96] transition hover:text-white"
+            >
+              <ShieldCheck className="h-3 w-3" /> Proof
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMarketMenuOpen(false);
                 setGuideOpen(true);
               }}
               className="inline-flex items-center gap-1 text-[#8e8e96] transition hover:text-white"
@@ -338,6 +412,40 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Quick Cmd+K Trigger */}
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            title="Open Command Palette (Ctrl+K)"
+            className="hidden items-center gap-1 rounded-md border border-white/[0.09] bg-[#131317] px-2 py-1 font-mono-num text-[10px] text-[#8e8e96] transition hover:border-white/30 hover:text-white xl:inline-flex"
+          >
+            <Command className="h-2.5 w-2.5" />K
+          </button>
+
+          {/* Sandbox Autonomous Market Flow Toggle */}
+          {mode === "sim" && (
+            <button
+              type="button"
+              onClick={() => {
+                const next = !liveFlow;
+                setLiveFlow(next);
+                showToast(
+                  "ok",
+                  next
+                    ? "Live Market Flow ON — autonomous bots will fill resting orders"
+                    : "Live Market Flow paused"
+                );
+              }}
+              className={`hidden items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition sm:inline-flex ${
+                liveFlow
+                  ? "border-[#22c55e]/50 bg-[#22c55e]/15 text-[#22c55e]"
+                  : "border-white/[0.1] bg-[#131317] text-[#8e8e96] hover:text-white"
+              }`}
+            >
+              <Activity className={`h-3 w-3 ${liveFlow ? "animate-pulse" : ""}`} />
+              {liveFlow ? "Flow ON" : "Live Flow"}
+            </button>
+          )}
           {/* Unmistakable Sandbox / onyx-1 Live Segmented Pill */}
           <div className="flex items-center rounded-md border border-white/[0.1] bg-[#131317] p-0.5 text-[11px]">
             <button
@@ -503,7 +611,12 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
             <div className="min-h-0 flex-1">
               {chartMode === "candles" ? (
-                <PriceChart market={activeMarket} trades={trades} priceDecimals={priceDecimals} />
+                <PriceChart
+                  market={activeMarket}
+                  trades={trades}
+                  priceDecimals={priceDecimals}
+                  openOrders={userState.openOrders}
+                />
               ) : (
                 <DepthChart orderbook={orderbook} priceDecimals={priceDecimals} />
               )}
@@ -520,18 +633,20 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                     ["balances", "Balances"],
                     ["fills", `Trade History (${trades.length})`],
                     ["hook", "VolGuard Hook"],
+                    ["copilot", "AI Copilot (MCP)"],
                   ] as const
                 ).map(([key, label]) => (
                   <button
                     key={key}
                     type="button"
                     onClick={() => setBottomTab(key)}
-                    className={`border-b-2 py-2 transition ${
+                    className={`inline-flex items-center gap-1 border-b-2 py-2 transition ${
                       bottomTab === key
                         ? "border-white text-white"
                         : "border-transparent text-[#787880] hover:text-white"
                     }`}
                   >
+                    {key === "copilot" && <Bot className="h-3 w-3" />}
                     {label}
                   </button>
                 ))}
@@ -675,6 +790,22 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   </div>
                 </div>
               )}
+
+              {bottomTab === "copilot" && (
+                <AiCopilotPanel
+                  market={activeMarket}
+                  orderbook={orderbook}
+                  userState={userState}
+                  volRegime={volRegime}
+                  priceDecimals={priceDecimals}
+                  busy={busy}
+                  onLoadGridPreset={(preset) => {
+                    setGridPreset(preset);
+                    showToast("ok", `Loaded AI ${preset.levels}-level Grid into Order Ticket`);
+                  }}
+                  onDeployGridDirect={handlePlaceGrid}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -694,9 +825,11 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         <div className="min-h-[480px] lg:col-span-3 lg:min-h-0">
           <OrderTicket
             market={activeMarket}
+            orderbook={orderbook}
             userState={userState}
             volRegime={volRegime}
             selectedPrice={selectedPrice}
+            gridPreset={gridPreset}
             priceDecimals={priceDecimals}
             busy={busy}
             mode={mode}
@@ -749,13 +882,21 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5 text-[#22c55e]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
-            {mode === "live" ? "Online · onyx-1" : "Sandbox Mode"}
+            {mode === "live" ? "Online · onyx-1" : liveFlow ? "Sandbox · Flow ON" : "Sandbox Mode"}
           </span>
-          <span className="hidden items-center gap-1 sm:inline-flex">
+          {rpcHeight && (
+            <span className="hidden text-[#a1a1aa] sm:inline">
+              Block #{rpcHeight.toLocaleString()} {rpcLatencyMs ? `· ${rpcLatencyMs}ms` : ""}
+            </span>
+          )}
+          <span className="hidden items-center gap-1 md:inline-flex">
             <ShieldCheck className="h-3 w-3 text-white" /> VolGuard {volRegime.regime}
           </span>
         </div>
         <div className="flex items-center gap-4">
+          <button type="button" onClick={() => setCmdOpen(true)} className="hidden hover:text-white sm:inline">
+            Ctrl+K
+          </button>
           <span className="hidden sm:inline">GnoVM v1.8.1</span>
           <a
             href={`https://onyx.testnets.gno.land/r/${namespace}/dex`}
@@ -777,6 +918,39 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         onFaucet={handleFaucet}
         onDeposit={handleDeposit}
         onWithdraw={handleWithdraw}
+      />
+
+      <OnChainProofModal
+        open={proofOpen}
+        onClose={() => setProofOpen(false)}
+        liveClient={liveClient}
+        namespace={namespace}
+        marketId={activeMarket.id}
+        rpcHeight={rpcHeight}
+        rpcLatencyMs={rpcLatencyMs}
+      />
+
+      <CommandPalette
+        open={cmdOpen}
+        onClose={() => setCmdOpen(false)}
+        markets={markets}
+        mode={mode}
+        liveFlow={liveFlow}
+        namespace={namespace}
+        onSelectMarket={(id) => {
+          setActiveMarketId(id);
+          setSelectedPrice(null);
+        }}
+        onSwitchSandbox={switchToSandbox}
+        onSwitchLive={switchToLive}
+        onToggleLiveFlow={() => {
+          if (mode !== "sim") switchToSandbox();
+          setLiveFlow((v) => !v);
+        }}
+        onOpenVault={() => setVaultOpen(true)}
+        onOpenProof={() => setProofOpen(true)}
+        onOpenGuide={() => setGuideOpen(true)}
+        onOpenAiCopilot={() => setBottomTab("copilot")}
       />
 
       <TerminalGuideModal open={guideOpen} onClose={dismissGuide} onStartSandbox={switchToSandbox} />

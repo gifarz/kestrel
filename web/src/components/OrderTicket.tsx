@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Grid3x3, Landmark, Minus, Plus, Sparkles, Wallet, Zap } from "lucide-react";
 import {
   PRICE_SCALE,
@@ -8,15 +8,26 @@ import {
   type MarketInfo,
   type OrderSide,
   type OrderTIF,
+  type OrderbookData,
   type UserState,
   type VolHookRegime,
 } from "../lib/types";
 
+export interface GridPreset {
+  lower: string;
+  upper: string;
+  levels: string;
+  qty: string;
+  nonce: number;
+}
+
 interface OrderTicketProps {
   market: MarketInfo;
+  orderbook: OrderbookData;
   userState: UserState;
   volRegime: VolHookRegime;
   selectedPrice: number | null;
+  gridPreset?: GridPreset | null;
   priceDecimals: number;
   busy: boolean;
   mode: ConnectionMode;
@@ -45,9 +56,11 @@ function sanitizeDecimal(raw: string): string {
  */
 export function OrderTicket({
   market,
+  orderbook,
   userState,
   volRegime,
   selectedPrice,
+  gridPreset,
   priceDecimals,
   busy,
   mode,
@@ -88,6 +101,16 @@ export function OrderTicket({
     }
   }, [market.id, market.midPrice, market.lastPrice, selectedPrice, priceDecimals]);
 
+  // Apply AI Copilot 1-click grid preset when triggered
+  useEffect(() => {
+    if (!gridPreset) return;
+    setTab("grid");
+    setGridLower(gridPreset.lower);
+    setGridUpper(gridPreset.upper);
+    setGridLevels(gridPreset.levels);
+    setGridQty(gridPreset.qty);
+  }, [gridPreset]);
+
   const baseAvail = userState.balances[market.baseAsset]?.available ?? 0;
   const baseLocked = userState.balances[market.baseAsset]?.locked ?? 0;
   const quoteAvail = userState.balances[market.quoteAsset]?.available ?? 0;
@@ -98,6 +121,50 @@ export function OrderTicket({
   const parsedQty = Math.round((parseFloat(qtyInput) || 0) * PRICE_SCALE);
   const effectivePx = tab === "market" ? (side === 0 ? market.bestAsk || market.midPrice : market.bestBid || market.midPrice) : alignedPrice;
   const estNotional = Math.floor((effectivePx * parsedQty) / PRICE_SCALE);
+
+  // Real L2 Book Walk: compute exact Avg Fill Price, Price Impact %, and Maker vs Taker role
+  const executionPreview = useMemo(() => {
+    const isBuy = side === 0;
+    const levels = isBuy ? orderbook.asks : orderbook.bids;
+    const topPx = isBuy ? orderbook.bestAsk : orderbook.bestBid;
+    const isCrossing =
+      tab === "market" ||
+      (tab === "limit" &&
+        tif !== 3 &&
+        topPx > 0 &&
+        (isBuy ? alignedPrice >= topPx : alignedPrice <= topPx));
+
+    if (!isCrossing || parsedQty <= 0 || levels.length === 0) {
+      return {
+        role: "MAKER" as const,
+        avgFillPx: alignedPrice || market.midPrice,
+        impactPct: 0,
+        feeBps: volRegime.makerFeeBps,
+      };
+    }
+
+    let rem = parsedQty;
+    let totalQuote = 0;
+    let filled = 0;
+    for (const lvl of levels) {
+      if (tab === "limit" && (isBuy ? lvl.price > alignedPrice : lvl.price < alignedPrice)) break;
+      const take = Math.min(rem, lvl.qty);
+      totalQuote += (take * lvl.price) / PRICE_SCALE;
+      filled += take;
+      rem -= take;
+      if (rem <= 0) break;
+    }
+
+    const avgFillPx = filled > 0 ? Math.round((totalQuote * PRICE_SCALE) / filled) : topPx || market.midPrice;
+    const refPx = market.midPrice || topPx || 1;
+    const impactPct = refPx > 0 ? (Math.abs(avgFillPx - refPx) / refPx) * 100 : 0;
+    return {
+      role: "TAKER" as const,
+      avgFillPx,
+      impactPct,
+      feeBps: volRegime.takerFeeBps,
+    };
+  }, [side, orderbook.asks, orderbook.bids, orderbook.bestAsk, orderbook.bestBid, tab, tif, alignedPrice, parsedQty, market.midPrice, volRegime.makerFeeBps, volRegime.takerFeeBps]);
 
   const stepPrice = (dir: -1 | 1) => {
     const tick = Math.max(market.tickSize || 1_000, 1);
@@ -394,7 +461,7 @@ export function OrderTicket({
               </button>
             )}
 
-            {/* Order Telemetry Summary */}
+            {/* Order Telemetry Summary + Real L2 Slippage & Maker/Taker Classification */}
             <div className="mt-3 space-y-1.5 border-t border-white/[0.07] pt-2.5 text-[11px]">
               <div className="flex justify-between">
                 <span className="text-[#787880]">Order Value</span>
@@ -403,9 +470,32 @@ export function OrderTicket({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#787880]">VolGuard Fee</span>
-                <span className="font-mono-num text-white">
-                  {volRegime.takerFeeBps} / {volRegime.makerFeeBps} bps
+                <span className="text-[#787880]">Est. Fill / Impact</span>
+                <span className="font-mono-num text-[#d4d4d8]">
+                  {fmtScaled(executionPreview.avgFillPx, priceDecimals)}{" "}
+                  <span
+                    className={
+                      executionPreview.impactPct > 1
+                        ? "text-[#ef4444]"
+                        : executionPreview.impactPct > 0.25
+                          ? "text-[#f59e0b]"
+                          : "text-[#71717a]"
+                    }
+                  >
+                    ({executionPreview.impactPct.toFixed(2)}%)
+                  </span>
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[#787880]">Execution Role</span>
+                <span
+                  className={`font-mono-num font-medium ${
+                    executionPreview.role === "MAKER" ? "text-[#22c55e]" : "text-white"
+                  }`}
+                >
+                  {executionPreview.role === "MAKER"
+                    ? `Maker (${executionPreview.feeBps} bps)`
+                    : `Taker (${executionPreview.feeBps} bps)`}
                 </span>
               </div>
               <div className="flex justify-between">

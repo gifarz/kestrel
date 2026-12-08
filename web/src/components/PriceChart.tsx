@@ -11,12 +11,13 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { RotateCcw } from "lucide-react";
-import { PRICE_SCALE, type MarketInfo, type TradeFill } from "../lib/types";
+import { PRICE_SCALE, type MarketInfo, type OpenOrder, type TradeFill } from "../lib/types";
 
 interface PriceChartProps {
   market: MarketInfo;
   trades: TradeFill[];
   priceDecimals: number;
+  openOrders?: OpenOrder[];
 }
 
 interface BarData {
@@ -71,10 +72,11 @@ function computeEMA(bars: BarData[], period: number): Array<{ time: UTCTimestamp
  * - Native zoom, click-drag pan, draggable Y/X axes, and crosshair legend
  * - Toggleable EMA 9, EMA 21, and on-chain TWAP oracle price line
  */
-export function PriceChart({ market, trades, priceDecimals }: PriceChartProps) {
+export function PriceChart({ market, trades, priceDecimals, openOrders = [] }: PriceChartProps) {
   const [tf, setTf] = useState<Timeframe>("15m");
   const [showEma, setShowEma] = useState(true);
   const [showTwap, setShowTwap] = useState(true);
+  const [showOrders, setShowOrders] = useState(true);
   const [hoveredBar, setHoveredBar] = useState<BarData | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -305,6 +307,22 @@ export function PriceChart({ market, trades, priceDecimals }: PriceChartProps) {
       });
     }
 
+    // Plot resting Limit Orders & 1-TX Atomic Grid levels directly on the TradingView canvas
+    if (showOrders && openOrders.length > 0) {
+      const marketOrders = openOrders.filter((o) => o.marketId === market.id).slice(0, 14);
+      for (const ord of marketOrders) {
+        const isBuy = ord.side === 0;
+        candleSeries.createPriceLine({
+          price: ord.price / PRICE_SCALE,
+          color: isBuy ? "rgba(34, 197, 94, 0.78)" : "rgba(239, 68, 68, 0.78)",
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: `${isBuy ? "BUY" : "SELL"} #${ord.id} · ${(ord.remaining / PRICE_SCALE).toFixed(2)}`,
+        });
+      }
+    }
+
     // Show the most recent ~48 candles cleanly on initial load so user can zoom out or pan left
     const visibleFrom = Math.max(0, bars.length - 48);
     chart.timeScale().setVisibleLogicalRange({ from: visibleFrom, to: bars.length + 3 });
@@ -333,7 +351,7 @@ export function PriceChart({ market, trades, priceDecimals }: PriceChartProps) {
       chart.remove();
       chartRef.current = null;
     };
-  }, [bars, barMap, market.twap, priceDecimals, showEma, showTwap]);
+  }, [bars, barMap, market.id, market.twap, openOrders, priceDecimals, showEma, showOrders, showTwap]);
 
   const activeBar = hoveredBar ?? bars[bars.length - 1];
   const activeBull = activeBar ? activeBar.close >= activeBar.open : true;
@@ -380,6 +398,17 @@ export function PriceChart({ market, trades, priceDecimals }: PriceChartProps) {
           >
             TWAP
           </button>
+          {openOrders.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowOrders((v) => !v)}
+              className={`rounded px-1.5 py-0.5 font-mono-num text-[10px] transition ${
+                showOrders ? "bg-white/[0.1] text-white" : "text-[#64646c] hover:text-[#a1a1aa]"
+              }`}
+            >
+              Orders ({openOrders.filter((o) => o.marketId === market.id).length})
+            </button>
+          )}
           <button
             type="button"
             title="Reset zoom"

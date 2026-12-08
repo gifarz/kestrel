@@ -446,4 +446,97 @@ export class KestrelSimEngine {
       }
     }
   }
+
+  /**
+   * Simulates an external taker order hitting the top of the book so traders can watch
+   * their resting Limit / 1-TX Grid orders fill and earn VolGuard maker rebates live.
+   */
+  simulateExternalFlow(marketId: string): { summary: string; filledUser: boolean } | null {
+    const m = this.markets[marketId];
+    if (!m || m.orders.length === 0) return null;
+
+    const bids = m.orders.filter((o) => o.side === 0).sort((a, b) => b.price - a.price || a.id - b.id);
+    const asks = m.orders.filter((o) => o.side === 1).sort((a, b) => a.price - b.price || a.id - b.id);
+    if (bids.length === 0 && asks.length === 0) return null;
+
+    // Prefer side with resting user orders slightly so Sandbox demo feels alive
+    const userHasBid = bids.some((o) => o.trader === DEMO_TRADER);
+    const userHasAsk = asks.some((o) => o.trader === DEMO_TRADER);
+    let takerSide: OrderSide = Math.random() < 0.5 ? 0 : 1;
+    if (takerSide === 0 && asks.length === 0) takerSide = 1;
+    if (takerSide === 1 && bids.length === 0) takerSide = 0;
+    if (userHasAsk && !userHasBid && Math.random() < 0.65) takerSide = 0;
+    if (userHasBid && !userHasAsk && Math.random() < 0.65) takerSide = 1;
+
+    const target = takerSide === 0 ? asks[0] : bids[0];
+    if (!target) return null;
+
+    const fillQty = Math.max(m.minQty, Math.min(target.remaining, Math.round(target.remaining * (0.35 + Math.random() * 0.55))));
+    const quoteQty = calcQuote(target.price, fillQty);
+    const makerFee = Math.floor((quoteQty * m.volState.makerFeeBps) / 10_000);
+    const rebate = makerFee < 0 ? -makerFee : 0;
+
+    this.blockHeight += 1;
+    target.remaining -= fillQty;
+    let filledUser = false;
+
+    if (target.trader === DEMO_TRADER) {
+      filledUser = true;
+      if (target.side === 0) {
+        // User was bidding (buying base)
+        const quoteUsed = calcQuote(target.price, fillQty);
+        target.lockedQuote = Math.max(0, target.lockedQuote - quoteUsed);
+        this.balances[m.quoteAsset].locked = Math.max(0, this.balances[m.quoteAsset].locked - quoteUsed);
+        this.balances[m.baseAsset].available += fillQty;
+        if (rebate > 0) this.balances[m.quoteAsset].available += rebate;
+      } else {
+        // User was asking (selling base)
+        this.balances[m.baseAsset].locked = Math.max(0, this.balances[m.baseAsset].locked - fillQty);
+        this.balances[m.quoteAsset].available += quoteQty + rebate;
+      }
+    }
+
+    if (target.remaining <= 0) {
+      const idx = m.orders.findIndex((o) => o.id === target.id);
+      if (idx !== -1) {
+        if (target.trader === DEMO_TRADER && target.side === 0 && target.lockedQuote > 0) {
+          this.balances[m.quoteAsset].locked = Math.max(0, this.balances[m.quoteAsset].locked - target.lockedQuote);
+          this.balances[m.quoteAsset].available += target.lockedQuote;
+        }
+        m.orders.splice(idx, 1);
+      }
+    }
+
+    // Update EWMA volatility + market stats
+    const prevPx = m.lastPrice || target.price;
+    const retBps = Math.floor((Math.abs(target.price - prevPx) * 10_000) / Math.max(1, prevPx));
+    m.volState.ewmaVolBps = Math.floor((m.volState.ewmaVolBps * 7 + retBps * 3) / 10);
+    const tier = this.getFeeTier(m.volState.ewmaVolBps);
+    m.volState.regime = tier.regime;
+    m.volState.makerFeeBps = tier.makerFeeBps;
+    m.volState.takerFeeBps = tier.takerFeeBps;
+
+    m.lastPrice = target.price;
+    m.twap = Math.round((m.twap * 15 + target.price) / 16);
+    m.volumeBase += fillQty;
+    m.volumeQuote += quoteQty;
+    m.trades.unshift({
+      tradeId: this.nextTradeId++,
+      price: target.price,
+      baseQty: fillQty,
+      quoteQty,
+      takerSide,
+      maker: target.trader,
+      taker: MM_BOT,
+      height: this.blockHeight,
+    });
+    if (m.trades.length > 64) m.trades.pop();
+
+    const baseSym = m.baseAsset === "ugnot" ? "GNOT" : m.baseAsset;
+    const dec = marketId === "kBTC-kUSD" ? 2 : 4;
+    const summary = filledUser
+      ? `Your #${target.id} ${target.side === 0 ? "Buy" : "Sell"} filled ${(fillQty / PRICE_SCALE).toFixed(3)} ${baseSym} @ ${(target.price / PRICE_SCALE).toFixed(dec)}${rebate > 0 ? ` (+${(rebate / PRICE_SCALE).toFixed(4)} kUSD rebate)` : ""}`
+      : `Bot ${takerSide === 0 ? "bought" : "sold"} ${(fillQty / PRICE_SCALE).toFixed(2)} ${baseSym} @ ${(target.price / PRICE_SCALE).toFixed(dec)}`;
+    return { summary, filledUser };
+  }
 }

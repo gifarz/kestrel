@@ -205,4 +205,26 @@ export class KestrelLiveClient {
   cancelOrder(caller: string, marketId: string, orderId: number) {
     return this.callContract(caller, this.dexPkg, "CancelOrder", [marketId, String(orderId)]);
   }
+
+  async getRpcStatus(): Promise<{ height: number; latencyMs: number }> {
+    const start = performance.now();
+    const res = await fetch(`${this.cfg.rpcUrl}/status`);
+    if (!res.ok) throw new Error(`RPC status HTTP ${res.status}`);
+    const json = await res.json();
+    const latencyMs = Math.max(1, Math.round(performance.now() - start));
+    const height = parseInt(json?.result?.sync_info?.latest_block_height || "0", 10) || 0;
+    return { height, latencyMs };
+  }
+
+  async getOnChainRender(subpath = ""): Promise<string> {
+    const pkgPath = `gno.land/r/${this.cfg.namespace}/dex`;
+    const queryData = subpath ? `${pkgPath}:${subpath}` : pkgPath;
+    const url = `${this.cfg.rpcUrl}/abci_query?path=%22vm/qrender%22&data=%22${encodeURIComponent(queryData)}%22`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`RPC HTTP ${res.status}`);
+    const json = await res.json();
+    const b64: string | undefined = json?.result?.response?.ResponseBase?.Data;
+    if (!b64) return "";
+    return atob(b64);
+  }
 }
