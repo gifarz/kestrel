@@ -62,7 +62,7 @@ export function TaglineReveal({ text }: TaglineRevealProps) {
             <span
               key={`${word}-${idx}`}
               className={`inline-block transition-colors duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                lit ? (isHighlight ? "text-[#c06bff]" : "text-[#f7f7f8]") : "text-[#f7f7f8]/25"
+                lit ? (isHighlight ? "text-[#9fef00]" : "text-[#f5f7f6]") : "text-[#f5f7f6]/25"
               }`}
             >
               {word}

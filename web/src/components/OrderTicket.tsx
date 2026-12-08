@@ -68,6 +68,19 @@ export function OrderTicket({
   const parsedQty = Math.round((parseFloat(qtyInput) || 0) * PRICE_SCALE);
   const estNotional = Math.floor((alignedPrice * parsedQty) / PRICE_SCALE);
 
+  const applyPct = (pct: number) => {
+    const px = alignedPrice || market.midPrice || market.lastPrice;
+    if (side === 0) {
+      if (px <= 0 || quoteAvail <= 0) return;
+      const maxBase = ((quoteAvail * 0.995) / px) * pct;
+      setQtyInput(maxBase.toFixed(market.id === "kBTC-kUSD" ? 4 : 2));
+    } else {
+      if (baseAvail <= 0) return;
+      const amt = (baseAvail / PRICE_SCALE) * pct;
+      setQtyInput(amt.toFixed(market.id === "kBTC-kUSD" ? 4 : 2));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (tab === "limit") {
@@ -84,14 +97,14 @@ export function OrderTicket({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="zap-card flex h-full flex-col p-4">
-      {/* Mode Pill Tabs */}
-      <div className="mb-3.5 grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-[#16121d] p-1 text-xs font-medium">
+    <form onSubmit={handleSubmit} className="pro-card flex h-full flex-col p-3.5">
+      {/* Mode Selector */}
+      <div className="mb-3 grid grid-cols-3 gap-1 rounded-full border border-white/[0.08] bg-[#141716] p-1 text-xs font-medium">
         <button
           type="button"
           onClick={() => setTab("limit")}
-          className={`rounded-full py-1.5 transition duration-200 ${
-            tab === "limit" ? "bg-[#251a38] text-[#f7f7f8] shadow-sm" : "text-[#8b8988] hover:text-[#f7f7f8]"
+          className={`rounded-full py-1.5 transition ${
+            tab === "limit" ? "bg-[#222725] text-[#f5f7f6]" : "text-[#848b88] hover:text-[#f5f7f6]"
           }`}
         >
           Limit
@@ -99,8 +112,8 @@ export function OrderTicket({
         <button
           type="button"
           onClick={() => setTab("market")}
-          className={`rounded-full py-1.5 transition duration-200 ${
-            tab === "market" ? "bg-[#251a38] text-[#f7f7f8] shadow-sm" : "text-[#8b8988] hover:text-[#f7f7f8]"
+          className={`rounded-full py-1.5 transition ${
+            tab === "market" ? "bg-[#222725] text-[#f5f7f6]" : "text-[#848b88] hover:text-[#f5f7f6]"
           }`}
         >
           Market
@@ -108,27 +121,25 @@ export function OrderTicket({
         <button
           type="button"
           onClick={() => setTab("grid")}
-          className={`flex items-center justify-center gap-1 rounded-full py-1.5 transition duration-200 ${
-            tab === "grid"
-              ? "bg-gradient-to-r from-[#a020ff] to-[#7a1cf8] text-white shadow-[0_0_16px_rgba(147,18,255,0.5)]"
-              : "text-[#c06bff] hover:text-white"
+          className={`flex items-center justify-center gap-1 rounded-full py-1.5 transition ${
+            tab === "grid" ? "bg-[#9fef00] font-semibold text-[#090b0a]" : "text-[#9fef00] hover:bg-[#9fef00]/10"
           }`}
         >
-          <Grid3x3 className="h-3.5 w-3.5" /> Grid
+          <Grid3x3 className="h-3.5 w-3.5" /> 1 TX Grid
         </button>
       </div>
 
       {tab !== "grid" ? (
         <>
           {/* Buy / Sell Toggle */}
-          <div className="mb-3.5 grid grid-cols-2 gap-2 text-xs font-semibold">
+          <div className="mb-3 grid grid-cols-2 gap-1.5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setSide(0)}
-              className={`rounded-full border py-2 transition duration-200 ${
+              className={`rounded-lg border py-2 transition ${
                 side === 0
-                  ? "border-[#45b558]/70 bg-[#45b558]/20 text-[#45b558] shadow-[0_0_18px_-6px_rgba(69,181,88,0.65)]"
-                  : "border-white/10 bg-[#16121d] text-[#8b8988] hover:text-[#f7f7f8]"
+                  ? "border-[#22c55e]/60 bg-[#22c55e]/18 text-[#22c55e]"
+                  : "border-white/[0.08] bg-[#141716] text-[#848b88] hover:text-[#f5f7f6]"
               }`}
             >
               Buy {assetLabel(market.baseAsset)}
@@ -136,19 +147,19 @@ export function OrderTicket({
             <button
               type="button"
               onClick={() => setSide(1)}
-              className={`rounded-full border py-2 transition duration-200 ${
+              className={`rounded-lg border py-2 transition ${
                 side === 1
-                  ? "border-[#f03b2a]/70 bg-[#f03b2a]/20 text-[#f03b2a] shadow-[0_0_18px_-6px_rgba(240,59,42,0.65)]"
-                  : "border-white/10 bg-[#16121d] text-[#8b8988] hover:text-[#f7f7f8]"
+                  ? "border-[#ef4444]/60 bg-[#ef4444]/18 text-[#ef4444]"
+                  : "border-white/[0.08] bg-[#141716] text-[#848b88] hover:text-[#f5f7f6]"
               }`}
             >
               Sell {assetLabel(market.baseAsset)}
             </button>
           </div>
 
-          <div className="mb-2.5 flex justify-between text-xs text-[#8b8988]">
-            <span>Vault Available</span>
-            <span className="font-mono-num text-[#f7f7f8]">
+          <div className="mb-2 flex justify-between text-[11px] text-[#848b88]">
+            <span>Available</span>
+            <span className="font-mono-num text-[#f5f7f6]">
               {side === 0
                 ? `${fmtScaled(quoteAvail, 2)} ${assetLabel(market.quoteAsset)}`
                 : `${fmtScaled(baseAvail, 4)} ${assetLabel(market.baseAsset)}`}
@@ -156,39 +167,73 @@ export function OrderTicket({
           </div>
 
           {tab === "limit" && (
-            <label className="mb-3 block">
-              <span className="mb-1 block text-xs text-[#8b8988]">
-                Limit Price ({assetLabel(market.quoteAsset)})
-              </span>
+            <div className="mb-2.5">
+              <div className="mb-1 flex items-center justify-between text-[11px] text-[#848b88]">
+                <span>Price ({assetLabel(market.quoteAsset)})</span>
+                <div className="flex gap-1 font-mono-num text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => market.bestBid > 0 && setPriceInput((market.bestBid / PRICE_SCALE).toFixed(priceDecimals))}
+                    className="rounded bg-[#141716] px-1.5 py-0.5 text-[#22c55e] hover:bg-[#1e2421]"
+                  >
+                    Bid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => market.midPrice > 0 && setPriceInput((market.midPrice / PRICE_SCALE).toFixed(priceDecimals))}
+                    className="rounded bg-[#141716] px-1.5 py-0.5 text-[#9fef00] hover:bg-[#1e2421]"
+                  >
+                    Mid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => market.bestAsk > 0 && setPriceInput((market.bestAsk / PRICE_SCALE).toFixed(priceDecimals))}
+                    className="rounded bg-[#141716] px-1.5 py-0.5 text-[#ef4444] hover:bg-[#1e2421]"
+                  >
+                    Ask
+                  </button>
+                </div>
+              </div>
               <input
                 type="number"
                 step="any"
                 value={priceInput}
                 onChange={(e) => setPriceInput(e.target.value)}
-                className="font-mono-num w-full rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-sm text-[#f7f7f8] outline-none transition focus:border-[#9312ff] focus:shadow-[0_0_0_3px_rgba(147,18,255,0.2)]"
+                className="font-mono-num w-full rounded-lg border border-white/10 bg-[#080a09] px-3 py-2 text-sm text-[#f5f7f6] outline-none focus:border-[#9fef00]"
                 required
               />
-            </label>
+            </div>
           )}
 
-          <label className="mb-3 block">
-            <span className="mb-1 block text-xs text-[#8b8988]">
-              Size ({assetLabel(market.baseAsset)})
-            </span>
+          <div className="mb-2.5">
+            <span className="mb-1 block text-[11px] text-[#848b88]">Size ({assetLabel(market.baseAsset)})</span>
             <input
               type="number"
               step="any"
               value={qtyInput}
               onChange={(e) => setQtyInput(e.target.value)}
-              className="font-mono-num w-full rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-sm text-[#f7f7f8] outline-none transition focus:border-[#9312ff] focus:shadow-[0_0_0_3px_rgba(147,18,255,0.2)]"
+              className="font-mono-num w-full rounded-lg border border-white/10 bg-[#080a09] px-3 py-2 text-sm text-[#f5f7f6] outline-none focus:border-[#9fef00]"
               required
             />
-          </label>
+            {/* Quick % Sizing Chips */}
+            <div className="mt-1.5 grid grid-cols-4 gap-1 font-mono-num text-[10px]">
+              {[0.25, 0.5, 0.75, 1].map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => applyPct(p)}
+                  className="rounded border border-white/[0.07] bg-[#141716] py-1 text-[#848b88] transition hover:border-[#9fef00]/50 hover:text-[#9fef00]"
+                >
+                  {p * 100}%
+                </button>
+              ))}
+            </div>
+          </div>
 
           {tab === "limit" && (
-            <div className="mb-3.5">
-              <span className="mb-1.5 block text-xs text-[#8b8988]">Time in Force</span>
-              <div className="grid grid-cols-4 gap-1.5 text-[11px]">
+            <div className="mb-3">
+              <span className="mb-1 block text-[11px] text-[#848b88]">Time in Force</span>
+              <div className="grid grid-cols-4 gap-1 text-[10px]">
                 {(
                   [
                     [0, "GTC"],
@@ -201,10 +246,10 @@ export function OrderTicket({
                     key={val}
                     type="button"
                     onClick={() => setTif(val)}
-                    className={`rounded-full border py-1 font-medium transition duration-200 ${
+                    className={`rounded-md border py-1 font-medium transition ${
                       tif === val
-                        ? "border-[#9312ff]/70 bg-[#9312ff]/20 text-[#e0b8ff]"
-                        : "border-white/10 bg-[#16121d] text-[#8b8988] hover:text-[#f7f7f8]"
+                        ? "border-[#9fef00]/60 bg-[#9fef00]/15 text-[#9fef00]"
+                        : "border-white/[0.08] bg-[#141716] text-[#848b88] hover:text-[#f5f7f6]"
                     }`}
                   >
                     {label}
@@ -214,17 +259,17 @@ export function OrderTicket({
             </div>
           )}
 
-          {/* Summary */}
-          <div className="mb-4 space-y-1.5 rounded-xl border border-[#9312ff]/18 bg-black/55 p-3 text-xs">
-            <div className="flex justify-between text-[#8b8988]">
-              <span>Estimated Value</span>
-              <span className="font-mono-num text-[#f7f7f8]">
+          {/* Order Summary */}
+          <div className="mb-3 space-y-1 rounded-lg border border-white/[0.07] bg-[#080a09] p-2.5 text-[11px]">
+            <div className="flex justify-between text-[#848b88]">
+              <span>Est. Order Value</span>
+              <span className="font-mono-num text-[#f5f7f6]">
                 {fmtScaled(estNotional, 2)} {assetLabel(market.quoteAsset)}
               </span>
             </div>
-            <div className="flex justify-between text-[#8b8988]">
+            <div className="flex justify-between text-[#848b88]">
               <span>VolGuard Taker / Maker</span>
-              <span className="font-mono-num text-[#45b558]">
+              <span className="font-mono-num text-[#9fef00]">
                 {volRegime.takerFeeBps} bps / {volRegime.makerFeeBps} bps
               </span>
             </div>
@@ -233,10 +278,10 @@ export function OrderTicket({
           <button
             type="submit"
             disabled={busy}
-            className={`mt-auto w-full rounded-full py-2.5 text-sm font-semibold text-white transition duration-200 active:scale-[0.98] disabled:opacity-50 ${
+            className={`mt-auto w-full rounded-full py-2.5 text-xs font-semibold tracking-wider uppercase transition active:scale-[0.98] disabled:opacity-50 ${
               side === 0
-                ? "bg-[#45b558] shadow-[0_0_24px_-4px_rgba(69,181,88,0.65)] hover:brightness-110"
-                : "bg-[#f03b2a] shadow-[0_0_24px_-4px_rgba(240,59,42,0.65)] hover:brightness-110"
+                ? "bg-[#22c55e] text-[#050606] hover:brightness-110"
+                : "bg-[#ef4444] text-white hover:brightness-110"
             }`}
           >
             {busy
@@ -245,66 +290,64 @@ export function OrderTicket({
           </button>
         </>
       ) : (
-        /* Single-TX Grid Market Maker */
+        /* Atomic 1-TX Grid */
         <>
-          <div className="mb-3.5 rounded-xl border border-[#9312ff]/35 bg-[#9312ff]/12 p-3 text-xs text-[#e6ccff]">
-            <div className="flex items-center gap-1.5 font-semibold text-[#d896ff]">
+          <div className="mb-3 rounded-lg border border-[#9fef00]/30 bg-[#9fef00]/10 p-2.5 text-[11px] text-[#d5dad7]">
+            <div className="flex items-center gap-1.5 font-semibold text-[#9fef00]">
               <Zap className="h-3.5 w-3.5" /> Atomic Grid Market Making
             </div>
-            <p className="mt-1 leading-relaxed text-[#c9b7db]">
+            <p className="mt-1 text-[#848b88]">
               Deploys symmetric PostOnly bids below mid and asks above mid in one Gno transaction to earn{" "}
-              <strong className="text-[#45b558]">{volRegime.makerFeeBps} bps</strong> maker rebates.
+              <strong className="text-[#9fef00]">{volRegime.makerFeeBps} bps</strong> maker rebates.
             </p>
           </div>
 
-          <div className="mb-3 grid grid-cols-2 gap-2.5">
+          <div className="mb-2.5 grid grid-cols-2 gap-2">
             <label>
-              <span className="mb-1 block text-xs text-[#8b8988]">Lower Price</span>
+              <span className="mb-1 block text-[11px] text-[#848b88]">Lower Price</span>
               <input
                 type="number"
                 step="any"
                 value={gridLower}
                 onChange={(e) => setGridLower(e.target.value)}
-                className="font-mono-num w-full rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-xs text-[#f7f7f8] outline-none focus:border-[#9312ff]"
+                className="font-mono-num w-full rounded-lg border border-white/10 bg-[#080a09] px-2.5 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
                 required
               />
             </label>
             <label>
-              <span className="mb-1 block text-xs text-[#8b8988]">Upper Price</span>
+              <span className="mb-1 block text-[11px] text-[#848b88]">Upper Price</span>
               <input
                 type="number"
                 step="any"
                 value={gridUpper}
                 onChange={(e) => setGridUpper(e.target.value)}
-                className="font-mono-num w-full rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-xs text-[#f7f7f8] outline-none focus:border-[#9312ff]"
+                className="font-mono-num w-full rounded-lg border border-white/10 bg-[#080a09] px-2.5 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
                 required
               />
             </label>
           </div>
 
-          <div className="mb-4 grid grid-cols-2 gap-2.5">
+          <div className="mb-3 grid grid-cols-2 gap-2">
             <label>
-              <span className="mb-1 block text-xs text-[#8b8988]">Levels (2 to 20)</span>
+              <span className="mb-1 block text-[11px] text-[#848b88]">Levels (2–20)</span>
               <input
                 type="number"
                 min={2}
                 max={20}
                 value={gridLevels}
                 onChange={(e) => setGridLevels(e.target.value)}
-                className="font-mono-num w-full rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-xs text-[#f7f7f8] outline-none focus:border-[#9312ff]"
+                className="font-mono-num w-full rounded-lg border border-white/10 bg-[#080a09] px-2.5 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
                 required
               />
             </label>
             <label>
-              <span className="mb-1 block text-xs text-[#8b8988]">
-                Qty / Level ({assetLabel(market.baseAsset)})
-              </span>
+              <span className="mb-1 block text-[11px] text-[#848b88]">Qty / Level</span>
               <input
                 type="number"
                 step="any"
                 value={gridQty}
                 onChange={(e) => setGridQty(e.target.value)}
-                className="font-mono-num w-full rounded-xl border border-white/10 bg-black/70 px-3 py-2 text-xs text-[#f7f7f8] outline-none focus:border-[#9312ff]"
+                className="font-mono-num w-full rounded-lg border border-white/10 bg-[#080a09] px-2.5 py-1.5 text-xs text-[#f5f7f6] outline-none focus:border-[#9fef00]"
                 required
               />
             </label>
@@ -313,7 +356,7 @@ export function OrderTicket({
           <button
             type="submit"
             disabled={busy}
-            className="zap-btn-primary mt-auto w-full py-2.5 text-sm font-semibold disabled:opacity-50"
+            className="pro-btn-lime mt-auto w-full py-2.5 text-xs tracking-wider uppercase disabled:opacity-50"
           >
             {busy ? "Deploying Grid..." : `Deploy ${gridLevels} Level Grid`}
           </button>

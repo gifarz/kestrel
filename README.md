@@ -2,7 +2,7 @@
 
 > **Built for the Gnome Tavern Hackathon on Gno.land (`onyx-1`, Gno v1.8.1)**
 >
-> **Live Web App (Cloudflare Pages):** https://kestrel-9u0.pages.dev
+> **Live Web App (Cloudflare Pages):** https://kestrel-tools.pages.dev
 > **Live `gnoweb` On-Chain SVG DEX:** https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex
 > **Source Code:** https://github.com/gifarz/kestrel
 

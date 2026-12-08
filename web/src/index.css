@@ -1,27 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --zap-bg: #000000;
-  --zap-surface: rgba(11, 7, 19, 0.86);
-  --zap-surface-elevated: rgba(18, 12, 31, 0.82);
-  --zap-pill: rgba(22, 18, 29, 0.88);
-  --zap-text: #f7f7f8;
-  --zap-muted: #8b8988;
-  --zap-violet: #9312ff;
-  --zap-violet-from: #a020ff;
-  --zap-violet-to: #7a1cf8;
-  --zap-positive: #45b558;
-  --zap-negative: #f03b2a;
-  --zap-border: rgba(147, 18, 255, 0.22);
-  --zap-border-subtle: rgba(255, 255, 255, 0.08);
-  --zap-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --bg-obsidian: #050606;
+  --surface-card: #0d0f0e;
+  --surface-elevated: #141716;
+  --surface-track: #1c201e;
+  --text-primary: #f5f7f6;
+  --text-muted: #848b88;
+  --text-dim: #5d6360;
+  --accent-lime: #9fef00;
+  --accent-lime-hover: #b2ff1f;
+  --accent-olive: #c6d632;
+  --bid-green: #22c55e;
+  --ask-red: #ef4444;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-lime: rgba(159, 239, 0, 0.28);
+  --ease-pro: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
   html,
   body {
-    background-color: var(--zap-bg);
-    color: var(--zap-text);
+    background-color: var(--bg-obsidian);
+    color: var(--text-primary);
     font-family: "Geist", system-ui, -apple-system, sans-serif;
     overflow-x: hidden;
   }
@@ -32,240 +33,111 @@
   }
 }
 
-/* --- Zapline Royal Violet Surfaces --- */
+/* --- Institutional Prop-Trading Surfaces --- */
 
-.zap-shell {
+.pro-shell {
   position: relative;
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(20, 11, 36, 0.88) 0%, rgba(9, 6, 16, 0.94) 160px, rgba(7, 5, 12, 0.96) 100%);
-  border: 1px solid rgba(147, 18, 255, 0.28);
+  background: var(--surface-card);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
-    0 24px 80px rgba(0, 0, 0, 0.85),
-    0 0 60px -20px rgba(147, 18, 255, 0.38),
-    inset 0 1px 0 rgba(216, 150, 255, 0.35);
-  backdrop-filter: blur(18px);
+    0 24px 70px rgba(0, 0, 0, 0.85),
+    0 0 80px -30px rgba(159, 239, 0, 0.22);
 }
 
-/* Signature screen-blended glowing top-edge violet light strip + travelling beam */
-.zap-shell::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  top: -1px;
-  left: 8%;
-  right: 8%;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    #7a1cf8 18%,
-    #e9c2ff 48%,
-    #ffffff 50%,
-    #a020ff 56%,
-    #7a1cf8 82%,
-    transparent 100%
-  );
-  background-size: 200% 100%;
-  animation: zapBeamSweep 4.8s ease-in-out infinite;
-  filter: blur(0.35px);
-  z-index: 2;
-}
-
-.zap-shell::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  top: 0;
-  left: 14%;
-  right: 14%;
-  height: 110px;
-  background: radial-gradient(ellipse 68% 100% at 50% 0%, rgba(160, 32, 255, 0.36) 0%, rgba(122, 28, 248, 0.12) 52%, transparent 100%);
-  mix-blend-mode: screen;
-  animation: zapGlowBreath 4.8s ease-in-out infinite;
-  z-index: 0;
-}
-
-.zap-card {
+.pro-card {
   position: relative;
   border-radius: 14px;
-  background: var(--zap-surface);
-  border: 1px solid rgba(147, 18, 255, 0.16);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: var(--surface-card);
+  border: 1px solid var(--border-hairline);
   transition:
-    transform 300ms var(--zap-ease),
-    border-color 260ms var(--zap-ease),
-    box-shadow 300ms var(--zap-ease),
-    background-color 260ms var(--zap-ease);
+    transform 260ms var(--ease-pro),
+    border-color 220ms var(--ease-pro),
+    box-shadow 260ms var(--ease-pro);
 }
 
-.zap-card:hover {
-  border-color: rgba(160, 32, 255, 0.38);
-  box-shadow:
-    0 12px 32px -16px rgba(147, 18, 255, 0.45),
-    inset 0 1px 0 rgba(216, 150, 255, 0.16);
+.pro-card:hover {
+  border-color: rgba(159, 239, 0, 0.28);
 }
 
-.zap-card-lift:hover {
+.pro-card-lift:hover {
   transform: translateY(-2px);
+  box-shadow: 0 14px 36px -20px rgba(159, 239, 0, 0.24);
 }
 
-/* --- Zapline Pill Buttons & Sheen Sweep --- */
+/* --- Electric Lime & Outlined Institutional Pill Buttons --- */
 
-.zap-btn-primary {
+.pro-btn-lime {
   position: relative;
   overflow: hidden;
   border-radius: 9999px;
-  background: linear-gradient(135deg, var(--zap-violet-from) 0%, var(--zap-violet-to) 100%);
-  color: #ffffff;
-  box-shadow: 0 0 24px -4px rgba(147, 18, 255, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-  transition: transform 200ms var(--zap-ease), box-shadow 260ms var(--zap-ease), filter 260ms var(--zap-ease);
-}
-
-.zap-btn-primary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 22%, rgba(255, 255, 255, 0.34) 50%, transparent 78%);
-  transform: translateX(-130%);
-  transition: transform 650ms var(--zap-ease);
-}
-
-.zap-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  transform: translateY(-1px);
-  box-shadow: 0 0 36px -2px rgba(160, 32, 255, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-.zap-btn-primary:hover:not(:disabled)::after {
-  transform: translateX(130%);
-}
-
-.zap-btn-primary:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
-.zap-btn-secondary {
-  border-radius: 9999px;
-  background: var(--zap-pill);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--zap-text);
+  background-color: var(--accent-lime);
+  color: #090b0a;
+  font-weight: 600;
+  box-shadow: 0 0 24px -6px rgba(159, 239, 0, 0.55);
   transition:
-    border-color 240ms var(--zap-ease),
-    background-color 240ms var(--zap-ease),
-    transform 200ms var(--zap-ease),
-    box-shadow 240ms var(--zap-ease);
+    background-color 200ms var(--ease-pro),
+    transform 180ms var(--ease-pro),
+    box-shadow 220ms var(--ease-pro);
 }
 
-.zap-btn-secondary:hover:not(:disabled) {
-  background: rgba(34, 24, 48, 0.92);
-  border-color: rgba(160, 32, 255, 0.46);
-  box-shadow: 0 0 20px -8px rgba(147, 18, 255, 0.55);
+.pro-btn-lime:hover:not(:disabled) {
+  background-color: var(--accent-lime-hover);
+  box-shadow: 0 0 32px -4px rgba(159, 239, 0, 0.78);
+  transform: translateY(-1px);
 }
 
-.zap-btn-secondary:active:not(:disabled) {
+.pro-btn-lime:active:not(:disabled) {
   transform: scale(0.98);
 }
 
-.zap-wordmark {
-  background: linear-gradient(135deg, #d08aff 0%, #9312ff 48%, #7a1cf8 100%);
-  background-size: 180% 180%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: zapGradientShift 6s ease-in-out infinite;
+.pro-btn-outline {
+  border-radius: 9999px;
+  background: rgba(20, 23, 22, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-primary);
+  transition:
+    border-color 200ms var(--ease-pro),
+    background-color 200ms var(--ease-pro),
+    transform 180ms var(--ease-pro);
 }
 
-/* --- Coordinated Zapline Motion Choreography --- */
-
-@keyframes zapBeamSweep {
-  0%,
-  100% {
-    background-position: 0% 50%;
-    opacity: 0.85;
-  }
-  50% {
-    background-position: 100% 50%;
-    opacity: 1;
-  }
+.pro-btn-outline:hover:not(:disabled) {
+  border-color: rgba(159, 239, 0, 0.5);
+  background: #181c1a;
 }
 
-@keyframes zapGlowBreath {
-  0%,
-  100% {
-    opacity: 0.78;
-    transform: scaleX(0.96);
-  }
-  50% {
-    opacity: 1;
-    transform: scaleX(1.04);
-  }
+.pro-btn-outline:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
-@keyframes zapGradientShift {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
+/* --- Subtle Entrance & Chart Motion --- */
 
-@keyframes zapNavDown {
+@keyframes proFadeDown {
   from {
     opacity: 0;
-    transform: translateY(-18px);
-    filter: blur(4px);
+    transform: translateY(-12px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
   }
 }
 
-@keyframes zapLineWipe {
+@keyframes proRise {
   from {
     opacity: 0;
-    transform: translateY(24px);
-    filter: blur(6px);
-    clip-path: inset(0 0 100% 0);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    filter: blur(0);
-    clip-path: inset(0 0 0 0);
   }
 }
 
-@keyframes zapRise {
+@keyframes proDrawStroke {
   from {
-    opacity: 0;
-    transform: translateY(34px) scale(0.988);
-    filter: blur(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    filter: blur(0);
-  }
-}
-
-@keyframes zapCardCascade {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes zapDrawStroke {
-  from {
-    stroke-dashoffset: 620;
+    stroke-dashoffset: 720;
     opacity: 0.4;
   }
   to {
@@ -274,21 +146,10 @@
   }
 }
 
-@keyframes zapFadeArea {
+@keyframes proSlideToast {
   from {
     opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes zapSlideToast {
-  from {
-    opacity: 0;
-    transform: translateY(-10px) scale(0.97);
+    transform: translateY(-8px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -296,70 +157,42 @@
   }
 }
 
-.animate-zap-nav {
-  animation: zapNavDown 600ms var(--zap-ease) both;
+.animate-pro-nav {
+  animation: proFadeDown 480ms var(--ease-pro) both;
 }
 
-.animate-zap-wipe {
-  animation: zapLineWipe 720ms var(--zap-ease) both;
+.animate-pro-rise {
+  animation: proRise 620ms var(--ease-pro) both;
 }
 
-.animate-zap-rise {
-  animation: zapRise 780ms var(--zap-ease) both;
-}
-
-.animate-zap-cascade {
-  animation: zapCardCascade 640ms var(--zap-ease) both;
-}
-
-.animate-zap-stroke {
-  stroke-dasharray: 620;
+.animate-pro-stroke {
+  stroke-dasharray: 720;
   stroke-dashoffset: 0;
-  animation: zapDrawStroke 1100ms var(--zap-ease) both;
+  animation: proDrawStroke 900ms var(--ease-pro) both;
 }
 
-.animate-zap-area {
-  animation: zapFadeArea 900ms var(--zap-ease) both;
-}
-
-.animate-zap-toast {
-  animation: zapSlideToast 320ms var(--zap-ease) both;
+.animate-pro-toast {
+  animation: proSlideToast 280ms var(--ease-pro) both;
 }
 
 .delay-75 {
-  animation-delay: 80ms;
+  animation-delay: 75ms;
 }
 .delay-150 {
-  animation-delay: 180ms;
+  animation-delay: 150ms;
 }
 .delay-220 {
-  animation-delay: 280ms;
+  animation-delay: 220ms;
 }
 .delay-300 {
-  animation-delay: 380ms;
-}
-.delay-380 {
-  animation-delay: 480ms;
-}
-.delay-480 {
-  animation-delay: 580ms;
-}
-.delay-580 {
-  animation-delay: 680ms;
+  animation-delay: 300ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .zap-shell::before,
-  .zap-shell::after,
-  .zap-wordmark,
-  .animate-zap-nav,
-  .animate-zap-wipe,
-  .animate-zap-rise,
-  .animate-zap-cascade,
-  .animate-zap-stroke,
-  .animate-zap-area,
-  .animate-zap-toast {
+  .animate-pro-nav,
+  .animate-pro-rise,
+  .animate-pro-stroke,
+  .animate-pro-toast {
     animation: none !important;
-    filter: none !important;
   }
 }

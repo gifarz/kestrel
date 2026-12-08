@@ -1,25 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Zap,
   ArrowRight,
   ExternalLink,
-  ShieldCheck,
-  Layers,
-  Cpu,
-  Grid3x3,
+  Check,
   ChevronDown,
   Menu,
   X,
-  Activity,
+  TrendingUp,
+  ShieldCheck,
   Terminal,
-  Sparkles,
+  Activity,
 } from "lucide-react";
-import { CosmicBackdrop } from "./CosmicBackdrop";
+import { TradingBackdrop } from "./TradingBackdrop";
+import { PriceChart } from "./PriceChart";
 import { RevealSection } from "./RevealSection";
 import { TaglineReveal } from "./TaglineReveal";
 import { DEFAULT_LIVE_CONFIG, KestrelLiveClient } from "../lib/gnoClient";
 import { KestrelSimEngine } from "../lib/simEngine";
-import { fmtScaled, type MarketInfo, type OrderbookData, type VolHookRegime } from "../lib/types";
+import { fmtScaled, type MarketInfo, type TradeFill, type VolHookRegime } from "../lib/types";
 
 interface LandingPageProps {
   onLaunchTerminal: (marketId?: string) => void;
@@ -27,28 +25,28 @@ interface LandingPageProps {
 
 const FAQ_ITEMS = [
   {
-    q: "How is Kestrel different from AMM exchanges on Gno.land?",
-    a: "Kestrel runs a deterministic O(log N) Central Limit Order Book directly inside GnoVM using native AVL trees. Traders get exact price time FIFO matching, zero slippage limit fills, PostOnly maker rebates, IOC/FOK execution, and self trade prevention rather than constant product pool slippage.",
+    q: "How does Kestrel match orders completely on chain?",
+    a: "Kestrel implements an O(log N) Central Limit Order Book directly in GnoVM using native AVL trees. Bids and asks settle in strict price time FIFO priority with GTC, IOC, FOK, PostOnly, and self trade prevention.",
   },
   {
-    q: "What makes Gno native Hook Realms possible on Kestrel?",
-    a: "Unlike EVM or CosmWasm contracts that serialize opaque byte arrays across boundaries, Kestrel defines a typed Go MarketHook interface. External realms like VolGuard attach directly over cross(cur) to inspect orders, enforce circuit breakers, and adjust maker/taker fees dynamically.",
+    q: "How do VolGuard cross realm Go Hooks protect liquidity providers?",
+    a: "External realms implement Kestrel's typed Go MarketHook interface over cross(cur). VolGuard tracks EWMA realized volatility after every fill, scaling taker fees from 5 bps to 35 bps during volatility spikes while paying up to -5 bps maker rebates and blocking orders outside a 25% band.",
   },
   {
-    q: "How does Kestrel protect vault funds against phantom payments and fake tokens?",
-    a: "Native ugnot deposits require a direct user call (IsUserCall), verify OriginSend, and cross check the live realm banker balance before crediting accounts. External GRC20 tokens must pass grc20.IsCanonicalTeller, and CheckSolvency verifies on chain that held balances always cover liabilities.",
+    q: "How are native GNOT and GRC20 vault deposits secured?",
+    a: "DepositGNOT enforces IsUserCall, reads OriginSend, and verifies the live realm banker balance before crediting accounts. External tokens must pass grc20.IsCanonicalTeller, and CheckSolvency proves held balances always cover liabilities.",
   },
   {
-    q: "Can I test the trading terminal without installing Adena Wallet?",
-    a: "Yes. The terminal loads real live onyx-1 orderbooks, fills, and VolGuard telemetry right away without a wallet. You can also toggle Sim Mode inside the terminal to place limit orders, deploy atomic grids, and test cancellations instantaneously, or connect Adena to sign live onyx-1 transactions.",
+    q: "Can I test the terminal immediately without Adena Wallet?",
+    a: "Yes. The terminal streams real live onyx-1 orderbooks, fills, TWAP, and VolGuard telemetry immediately without a wallet. You can also toggle Sim Mode inside the terminal for instant simulated execution, or connect Adena to sign live onyx-1 transactions.",
   },
   {
-    q: "How do AI trading agents integrate with Kestrel?",
-    a: "Kestrel ships with a Model Context Protocol (MCP) server connected to onyx-1 ABCI vm/qeval endpoints. AI agents can read live L2 depth, calculate bid/ask liquidity imbalance, query VolGuard volatility regimes, and compute inventory skewed grid quotes ready to broadcast.",
+    q: "How do AI market makers connect via MCP?",
+    a: "Kestrel includes a Model Context Protocol server querying live onyx-1 ABCI vm/qeval endpoints. AI agents can read L2 imbalance, inspect VolGuard regimes, and compute inventory skewed single transaction grid quotes.",
   },
   {
-    q: "Are all contracts open source and deployed on onyx-1?",
-    a: "All six Gno v1.8.1 packages and realms (tickmath, hook, orderbook, tokens, volhook, and dex) are deployed live on onyx-1 testnet with 10/10 passing GnoVM unit and cross realm integration tests, plus live gnoweb SVG depth rendering.",
+    q: "Where can I inspect the live smart contracts on onyx-1?",
+    a: "All six Gno v1.8.1 packages and realms (tickmath, hook, orderbook, tokens, volhook, dex) are deployed live on onyx-1 with 10/10 passing GnoVM tests and native gnoweb SVG depth charts.",
   },
 ];
 
@@ -61,29 +59,30 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [tierTab, setTierTab] = useState<"regimes" | "orders">("regimes");
   const [previewMarketId, setPreviewMarketId] = useState("GNOT-kUSD");
   const [liveSynced, setLiveSynced] = useState(false);
 
   const [markets, setMarkets] = useState<MarketInfo[]>(() => sim.getMarkets());
-  const [orderbook, setOrderbook] = useState<OrderbookData>(() => sim.getOrderbook("GNOT-kUSD", 8));
+  const [trades, setTrades] = useState<TradeFill[]>(() => sim.getTrades("GNOT-kUSD", 16));
   const [volRegime, setVolRegime] = useState<VolHookRegime>(() => sim.getVolRegime("GNOT-kUSD"));
 
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [mkts, ob, vol] = await Promise.all([
+        const [mkts, tr, vol] = await Promise.all([
           liveClient.getMarkets(),
-          liveClient.getOrderbook(previewMarketId, 8),
+          liveClient.getTrades(previewMarketId, 16),
           liveClient.getVolRegime(previewMarketId),
         ]);
         if (!active) return;
         if (mkts.length > 0) setMarkets(mkts);
-        setOrderbook(ob);
+        setTrades(tr);
         setVolRegime(vol);
         setLiveSynced(true);
       } catch {
-        // Gracefully keep initial snapshot if RPC is temporarily unreachable
+        // Fallback to initial snapshot if RPC is temporarily unreachable
       }
     })();
     return () => {
@@ -92,101 +91,132 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   }, [liveClient, previewMarketId]);
 
   const activeMarket = markets.find((m) => m.id === previewMarketId) || markets[0];
-  const totalOpenOrders = markets.reduce((acc, m) => acc + m.openOrders, 0);
-  const totalTrades = markets.reduce((acc, m) => acc + m.tradeCount, 0);
   const priceDec = previewMarketId === "kBTC-kUSD" ? 2 : 4;
-
-  // Build smooth SVG depth polyline for hero dashboard preview
-  const depthSvg = useMemo(() => {
-    const bids = orderbook.bids.slice(0, 6);
-    const asks = orderbook.asks.slice(0, 6);
-    const w = 480;
-    const h = 150;
-    const cx = w / 2;
-    const baseY = h - 18;
-    const plotH = h - 34;
-
-    let runB = 0;
-    const bCum = bids.map((b) => (runB += b.qty));
-    let runA = 0;
-    const aCum = asks.map((a) => (runA += a.qty));
-    const maxC = Math.max(runB, runA, 1);
-
-    const buildPath = (arr: number[], isBid: boolean) => {
-      if (arr.length === 0) return { area: "", line: "" };
-      const step = Math.floor((w / 2 - 22) / arr.length);
-      const pts: string[] = [];
-      const startX = isBid ? cx - 6 : cx + 6;
-      pts.push(`${startX},${baseY}`);
-      arr.forEach((v, i) => {
-        const x0 = isBid ? startX - i * step : startX + i * step;
-        const x1 = isBid ? Math.max(12, x0 - step) : Math.min(w - 12, x0 + step);
-        const y = baseY - Math.max(4, Math.round((v / maxC) * plotH));
-        pts.push(`${x0},${y}`, `${x1},${y}`);
-      });
-      const endX = isBid ? Math.max(12, startX - arr.length * step) : Math.min(w - 12, startX + arr.length * step);
-      pts.push(`${endX},${baseY}`);
-      return { area: pts.join(" "), line: pts.slice(1, -1).join(" ") };
-    };
-
-    return { bid: buildPath(bCum, true), ask: buildPath(aCum, false), w, h, cx, baseY };
-  }, [orderbook]);
 
   const navLinks = [
     { href: "#home", label: "Home" },
-    { href: "#features", label: "Features" },
-    { href: "#advantage", label: "Kestrel Advantage" },
-    { href: "#how-it-works", label: "How It Works" },
+    { href: "#programs", label: "Fee Regimes" },
+    { href: "#tools", label: "Trading Tools" },
+    { href: "#bento", label: "Architecture" },
     { href: "#faq", label: "FAQ" },
   ];
 
+  const regimeCards =
+    tierTab === "regimes"
+      ? [
+          {
+            badge: "PHASE 01",
+            title: "CALM REGIME",
+            highlight: false,
+            rows: [
+              { label: "EWMA Volatility", value: "< 50 bps", pct: 25 },
+              { label: "Taker Fee", value: "5 bps", pct: 20 },
+              { label: "Maker Rebate", value: "-2 bps", pct: 40 },
+              { label: "Circuit Breaker", value: "±25% Band", pct: 85 },
+              { label: "Matching Engine", value: "O(log N) AVL", pct: 100 },
+            ],
+          },
+          {
+            badge: "PHASE 02",
+            title: "ACTIVE REGIME",
+            highlight: true,
+            rows: [
+              { label: "EWMA Volatility", value: "50 – 149 bps", pct: 60 },
+              { label: "Taker Fee", value: "15 bps", pct: 50 },
+              { label: "Maker Fee", value: "0 bps", pct: 65 },
+              { label: "Circuit Breaker", value: "±25% Band", pct: 85 },
+              { label: "TWAP Oracle", value: "Block Weighted", pct: 100 },
+            ],
+          },
+          {
+            badge: "PHASE 03",
+            title: "VOLATILE REGIME",
+            highlight: false,
+            rows: [
+              { label: "EWMA Volatility", value: ">= 150 bps", pct: 95 },
+              { label: "Taker Fee", value: "35 bps", pct: 90 },
+              { label: "Maker Rebate", value: "-5 bps", pct: 100 },
+              { label: "LVR Protection", value: "Active", pct: 100 },
+              { label: "Solvency Check", value: "Zero Dust", pct: 100 },
+            ],
+          },
+        ]
+      : [
+          {
+            badge: "MODE 01",
+            title: "LIMIT & POSTONLY",
+            highlight: false,
+            rows: [
+              { label: "Queue Priority", value: "Strict FIFO", pct: 100 },
+              { label: "Spread Crossing", value: "PostOnly Guard", pct: 85 },
+              { label: "Self Trade Guard", value: "Auto Cancel", pct: 100 },
+              { label: "Tick Precision", value: "6 Decimals", pct: 90 },
+              { label: "Maker Rebate", value: "Up to -5 bps", pct: 80 },
+            ],
+          },
+          {
+            badge: "MODE 02",
+            title: "ATOMIC 1 TX GRID",
+            highlight: true,
+            rows: [
+              { label: "Grid Levels", value: "2 to 20 Levels", pct: 100 },
+              { label: "Transactions", value: "1 Atomic TX", pct: 100 },
+              { label: "Order Placement", value: "Symmetric", pct: 90 },
+              { label: "Execution Type", value: "PostOnly Bids/Asks", pct: 95 },
+              { label: "Gas Efficiency", value: "Single Call", pct: 100 },
+            ],
+          },
+          {
+            badge: "MODE 03",
+            title: "IOC & FOK SWEEP",
+            highlight: false,
+            rows: [
+              { label: "IOC Behavior", value: "Fill & Discard", pct: 85 },
+              { label: "FOK Behavior", value: "All or Nothing", pct: 100 },
+              { label: "Partial Refunds", value: "Instant Unlock", pct: 100 },
+              { label: "Escrow Safety", value: "Zero Stuck Dust", pct: 100 },
+              { label: "Hook Validation", value: "Pre Match", pct: 95 },
+            ],
+          },
+        ];
+
   return (
-    <div id="home" className="relative min-h-screen bg-black text-[#f7f7f8]">
+    <div id="home" className="relative min-h-screen bg-[#050606] text-[#f5f7f6]">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-[#9312ff] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-[#9fef00] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#090b0a]"
       >
         Skip to content
       </a>
 
-      {/* Cosmic Royal Violet Starfield & Inverted Planet Rim */}
-      <CosmicBackdrop />
+      <TradingBackdrop />
 
-      {/* Floating Pill Navbar */}
-      <header className="animate-zap-nav sticky top-0 z-30 px-4 pt-4 pb-2">
-        <div className="mx-auto flex max-w-[1220px] items-center justify-between gap-4">
-          <a href="#home" className="flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#9312ff] rounded-full">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#a020ff] to-[#7a1cf8] shadow-[0_0_24px_rgba(147,18,255,0.75)]">
-              <Zap className="h-4 w-4 text-white" />
+      {/* Top Institutional Navbar */}
+      <header className="animate-pro-nav sticky top-0 z-30 border-b border-white/[0.06] bg-[#050606]/85 px-4 py-3.5 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4">
+          <a href="#home" className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#9fef00]/40 bg-[#9fef00]/12">
+              <TrendingUp className="h-4 w-4 text-[#9fef00]" />
             </div>
-            <span className="text-sm font-semibold tracking-tight text-[#f7f7f8]">Kestrel</span>
+            <span className="text-sm font-semibold tracking-wider text-[#f5f7f6] uppercase">Kestrel</span>
           </a>
 
-          {/* Center Floating Glass Nav */}
-          <nav
-            aria-label="Primary"
-            className="hidden items-center gap-1 rounded-full border border-white/10 bg-[#120d1c]/75 p-1 backdrop-blur-md md:flex"
-          >
-            {navLinks.map((item, i) => (
+          <nav aria-label="Primary" className="hidden items-center gap-7 md:flex">
+            {navLinks.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  i === 0
-                    ? "bg-[#231936] text-[#f7f7f8] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
-                    : "text-[#8b8988] hover:text-[#f7f7f8]"
-                }`}
+                className="text-xs font-medium text-[#848b88] transition duration-200 hover:text-[#f5f7f6]"
               >
                 {item.label}
               </a>
             ))}
           </nav>
 
-          {/* Right CTA + Mobile Toggle */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               onClick={() => onLaunchTerminal()}
-              className="zap-btn-primary px-4 py-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d896ff]"
+              className="pro-btn-outline px-4 py-1.5 text-xs font-semibold tracking-wide uppercase"
             >
               Launch Terminal
             </button>
@@ -194,7 +224,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
               type="button"
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               onClick={() => setMobileOpen((v) => !v)}
-              className="zap-btn-secondary flex h-9 w-9 items-center justify-center md:hidden"
+              className="pro-btn-outline flex h-9 w-9 items-center justify-center md:hidden"
             >
               {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
@@ -202,28 +232,22 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </div>
       </header>
 
-      {/* Full-Height Mobile Menu Panel (B7) */}
+      {/* Mobile Full-Height Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-between bg-black/95 p-6 backdrop-blur-xl md:hidden">
+        <div className="fixed inset-0 z-40 flex flex-col justify-between bg-[#050606]/98 p-6 backdrop-blur-xl md:hidden">
           <div className="flex items-center justify-between">
-            <span className="text-base font-semibold text-[#f7f7f8]">Kestrel</span>
-            <button
-              type="button"
-              aria-label="Close menu"
-              onClick={() => setMobileOpen(false)}
-              className="zap-btn-secondary flex h-9 w-9 items-center justify-center"
-            >
+            <span className="text-sm font-semibold tracking-wider uppercase">Kestrel</span>
+            <button onClick={() => setMobileOpen(false)} className="pro-btn-outline flex h-9 w-9 items-center justify-center">
               <X className="h-4 w-4" />
             </button>
           </div>
           <nav className="flex flex-col gap-5">
-            {navLinks.map((item, idx) => (
+            {navLinks.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                style={{ animationDelay: `${Math.min(idx * 60, 360)}ms` }}
-                className="animate-zap-rise text-2xl font-semibold text-[#f7f7f8] transition hover:text-[#c06bff]"
+                className="text-2xl font-medium text-[#f5f7f6] hover:text-[#9fef00]"
               >
                 {item.label}
               </a>
@@ -234,374 +258,451 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
               setMobileOpen(false);
               onLaunchTerminal();
             }}
-            className="zap-btn-primary w-full py-3 text-sm font-semibold"
+            className="pro-btn-lime w-full py-3 text-xs tracking-wider uppercase"
           >
-            Launch Terminal
+            Start Trading
           </button>
         </div>
       )}
 
       <main id="main-content" className="relative z-10">
-        {/* === HERO SECTION (Zapline Royal Violet Stage) === */}
-        <section className="mx-auto max-w-[1220px] px-4 pt-12 pb-16 sm:pt-16">
+        {/* === 1. HERO + EMBEDDED LIVE TRADING PLATFORM === */}
+        <section className="mx-auto max-w-[1240px] px-4 pt-14 pb-20 sm:pt-20">
           <div className="mx-auto max-w-[680px] text-center">
-            <div className="animate-zap-wipe mb-4 inline-flex items-center gap-2 rounded-full border border-[#9312ff]/35 bg-[#120b1e]/85 px-3.5 py-1 text-xs font-medium text-[#d896ff]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#45b558] shadow-[0_0_8px_#45b558]" />
-              {liveSynced ? "Live on Gno.land onyx-1" : "Gno.land onyx-1 CLOB"}
+            <div className="animate-pro-rise mb-4 inline-flex items-center gap-2 text-[11px] font-medium tracking-[0.2em] text-[#c6d632] uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#9fef00]" />
+              {liveSynced ? "LIVE ON GNO.LAND ONYX-1 TESTNET" : "ON CHAIN ORDERBOOK ON GNO.LAND"}
             </div>
 
-            <h1 className="text-4xl font-semibold tracking-tight text-[#f7f7f8] leading-[1.06] sm:text-6xl [text-wrap:balance]">
-              <span className="animate-zap-wipe block">
-                <span className="zap-wordmark">Kestrel</span> Trade Smarter,
-              </span>
-              <span className="animate-zap-wipe delay-150 block">Faster, On Chain.</span>
+            <h1 className="animate-pro-rise delay-75 text-4xl font-normal tracking-tight leading-[1.08] sm:text-6xl [text-wrap:balance]">
+              <span className="text-[#f5f7f6]">Your reliable engine for</span>
+              <br />
+              <span className="text-[#7a807d]">deterministic on chain trading.</span>
             </h1>
 
-            <p className="animate-zap-wipe delay-220 mx-auto mt-5 max-w-[620px] text-sm leading-relaxed text-[#8b8988] sm:text-base [text-wrap:pretty]">
-              The first fully integrated AVL orderbook on Gno.land. Zero off chain sequencers, zero ABI overhead, live
-              on onyx-1 with programmable Go Hook Realms.
+            <p className="animate-pro-rise delay-150 mx-auto mt-5 max-w-[560px] text-sm leading-relaxed text-[#848b88] sm:text-base [text-wrap:pretty]">
+              Central Limit Order Book built natively on GnoVM AVL trees with typed cross realm Go Hook Realms, zero
+              dust escrow vaults, and instant gnoweb SVG depth.
             </p>
 
-            {/* Primary & Secondary Pill CTAs */}
-            <div className="animate-zap-wipe delay-300 mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="animate-pro-rise delay-220 mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
                 onClick={() => onLaunchTerminal()}
-                className="zap-btn-primary inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d896ff]"
+                className="pro-btn-lime inline-flex items-center gap-2 px-6 py-2.5 text-xs tracking-wider uppercase"
               >
-                Get Started <ArrowRight className="h-4 w-4" />
+                Start Trading <ArrowRight className="h-3.5 w-3.5" />
               </button>
               <a
                 href={`${ONYX_BASE}/dex`}
                 target="_blank"
                 rel="noreferrer"
-                className="zap-btn-secondary inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium"
+                className="pro-btn-outline inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-medium text-[#f5f7f6]"
               >
-                Inspect gnoweb SVG <ExternalLink className="h-3.5 w-3.5 text-[#c06bff]" />
+                Inspect gnoweb SVG <ExternalLink className="h-3.5 w-3.5 text-[#9fef00]" />
               </a>
             </div>
           </div>
 
-          {/* === ZAPLINE HERO DASHBOARD STAGE (Live onyx-1 Data) === */}
-          <div className="zap-shell animate-zap-rise delay-380 mx-auto mt-12 max-w-[1140px] overflow-hidden p-4 sm:p-5">
-            <div className="relative z-10 grid grid-cols-1 gap-4 lg:grid-cols-12">
-              {/* Left Dashboard Sidebar (Zapline signature) */}
-              <aside className="animate-zap-cascade delay-480 flex flex-col justify-between rounded-xl border border-white/8 bg-black/50 p-3.5 lg:col-span-3">
-                <div>
-                  <div className="mb-4 flex items-center justify-between px-1">
-                    <span className="flex items-center gap-2 text-xs font-semibold text-[#f7f7f8]">
-                      <Zap className="h-3.5 w-3.5 text-[#a020ff]" /> Kestrel Console
-                    </span>
-                    <span className="font-mono-num text-[10px] text-[#45b558]">onyx-1</span>
-                  </div>
+          {/* Embedded Browser-Framed Live Trading Workstation Preview */}
+          <div className="pro-shell animate-pro-rise delay-300 mx-auto mt-14 max-w-[1120px] overflow-hidden">
+            {/* Browser/Terminal Top Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#111413] px-4 py-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+                <span className="font-mono-num ml-2 text-[11px] text-[#848b88]">
+                  kestrel-tools.pages.dev/#terminal · onyx-1
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-[#9fef00]/30 bg-[#9fef00]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#9fef00]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#9fef00]" /> VolGuard {volRegime.regime} ({volRegime.takerFeeBps} / {volRegime.makerFeeBps} bps)
+                </span>
+                <button
+                  onClick={() => onLaunchTerminal(previewMarketId)}
+                  className="rounded-full bg-[#9fef00] px-3 py-1 text-[11px] font-semibold text-[#090b0a] transition hover:bg-[#b2ff1f]"
+                >
+                  Open Full Terminal
+                </button>
+              </div>
+            </div>
 
-                  <div className="space-y-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMarketId("GNOT-kUSD")}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 font-medium transition duration-200 ${
-                        previewMarketId === "GNOT-kUSD"
-                          ? "bg-[#231936] text-[#f7f7f8] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
-                          : "text-[#8b8988] hover:bg-white/5 hover:text-[#f7f7f8]"
-                      }`}
-                    >
-                      <span>GNOT / kUSD</span>
-                      <span className="font-mono-num text-[11px] text-[#45b558]">Live</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMarketId("kBTC-kUSD")}
-                      className={`flex w-full items-center justify-between rounded-lg px-3 py-2 font-medium transition duration-200 ${
-                        previewMarketId === "kBTC-kUSD"
-                          ? "bg-[#231936] text-[#f7f7f8] shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
-                          : "text-[#8b8988] hover:bg-white/5 hover:text-[#f7f7f8]"
-                      }`}
-                    >
-                      <span>kBTC / kUSD</span>
-                      <span className="font-mono-num text-[11px] text-[#45b558]">Live</span>
-                    </button>
-                    <a
-                      href={`${ONYX_BASE}/volhook`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[#8b8988] transition hover:bg-white/5 hover:text-[#f7f7f8]"
-                    >
-                      <span>VolGuard Hook</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                    <a
-                      href={`${ONYX_BASE}/tokens`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-[#8b8988] transition hover:bg-white/5 hover:text-[#f7f7f8]"
-                    >
-                      <span>GRC20 Faucet</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
+            <div className="grid grid-cols-1 divide-y divide-white/[0.07] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+              {/* Left Asset / Bid-Ask Watchlist Table */}
+              <div className="bg-[#0b0d0c] p-4 lg:col-span-4">
+                <div className="mb-3 flex items-center justify-between text-[11px] font-medium tracking-wider text-[#848b88] uppercase">
+                  <span>Live onyx-1 Markets</span>
+                  <span className="font-mono-num text-[#9fef00]">Bid / Ask</span>
                 </div>
 
-                {/* Zapline-style Pro Promo Card */}
-                <div className="mt-5 rounded-xl border border-[#9312ff]/30 bg-[#140b24]/90 p-3 text-left">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#f7f7f8]">
-                    <Sparkles className="h-3.5 w-3.5 text-[#a020ff]" /> Trade Live Now
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[#8b8988]">
-                    Connect Adena or test in Sim Mode with instant grid execution.
-                  </p>
-                  <button
-                    onClick={() => onLaunchTerminal(previewMarketId)}
-                    className="zap-btn-primary mt-2.5 w-full py-1.5 text-xs font-semibold"
-                  >
-                    Open {previewMarketId}
-                  </button>
-                </div>
-              </aside>
-
-              {/* Center Live Metrics + Depth Area Chart */}
-              <div className="space-y-4 lg:col-span-6">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="zap-card zap-card-lift animate-zap-cascade delay-480 p-4">
-                    <div className="text-[11px] text-[#8b8988]">{activeMarket.id} Mid Price</div>
-                    <div className="font-mono-num mt-1.5 text-2xl font-semibold text-[#f7f7f8]">
-                      {fmtScaled(activeMarket.midPrice, priceDec)}
-                    </div>
-                    <div className="font-mono-num mt-1 text-[11px] text-[#45b558]">
-                      TWAP {fmtScaled(activeMarket.twap, priceDec)} · {activeMarket.spreadBps} bps spread
-                    </div>
-                  </div>
-                  <div className="zap-card zap-card-lift animate-zap-cascade delay-580 p-4">
-                    <div className="text-[11px] text-[#8b8988]">Live Resting Orders</div>
-                    <div className="font-mono-num mt-1.5 text-2xl font-semibold text-[#f7f7f8]">
-                      {totalOpenOrders}
-                    </div>
-                    <div className="font-mono-num mt-1 text-[11px] text-[#c06bff]">
-                      {totalTrades} on chain fills · 2 active markets
-                    </div>
-                  </div>
+                <div className="space-y-2">
+                  {markets.map((m) => {
+                    const dec = m.id === "kBTC-kUSD" ? 2 : 4;
+                    const active = m.id === previewMarketId;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setPreviewMarketId(m.id)}
+                        className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition ${
+                          active
+                            ? "border-[#9fef00]/45 bg-[#141916]"
+                            : "border-white/[0.06] bg-[#0f1211] hover:border-white/15"
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-semibold text-[#f5f7f6]">{m.id}</div>
+                          <div className="font-mono-num text-[10px] text-[#848b88]">
+                            {m.openOrders} orders · {m.spreadBps} bps
+                          </div>
+                        </div>
+                        <div className="font-mono-num text-right text-xs">
+                          <div className="text-[#22c55e]">{fmtScaled(m.bestBid, dec)}</div>
+                          <div className="text-[#ef4444]">{fmtScaled(m.bestAsk, dec)}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* Glowing Depth Area Visualization (animated draw-in on mount & market switch) */}
-                <div className="zap-card animate-zap-cascade delay-580 p-4">
-                  <div className="mb-2 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#f7f7f8]">Live Orderbook Liquidity ({activeMarket.id})</span>
-                    <span className="font-mono-num text-[11px] text-[#8b8988]">ABCI vm/qeval</span>
+                <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-white/[0.06] bg-[#0f1211] p-3 text-xs">
+                  <div>
+                    <div className="text-[10px] text-[#848b88]">TWAP Oracle</div>
+                    <div className="font-mono-num mt-0.5 font-semibold text-[#f5f7f6]">
+                      {fmtScaled(activeMarket.twap, priceDec)}
+                    </div>
                   </div>
-                  <svg
-                    key={previewMarketId}
-                    viewBox={`0 0 ${depthSvg.w} ${depthSvg.h}`}
-                    className="h-36 w-full"
-                    role="img"
-                    aria-label="Live orderbook depth curve"
-                  >
-                    <defs>
-                      <linearGradient id="heroBidGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#45b558" stopOpacity="0.38" />
-                        <stop offset="100%" stopColor="#45b558" stopOpacity="0.02" />
-                      </linearGradient>
-                      <linearGradient id="heroAskGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#9312ff" stopOpacity="0.48" />
-                        <stop offset="100%" stopColor="#7a1cf8" stopOpacity="0.03" />
-                      </linearGradient>
-                    </defs>
-                    <line
-                      x1={depthSvg.cx}
-                      y1={12}
-                      x2={depthSvg.cx}
-                      y2={depthSvg.baseY}
-                      stroke="rgba(192,107,255,0.35)"
-                      strokeDasharray="3 3"
-                    />
-                    {depthSvg.bid.area && (
-                      <>
-                        <polygon points={depthSvg.bid.area} fill="url(#heroBidGrad)" className="animate-zap-area" />
-                        <polyline
-                          points={depthSvg.bid.line}
-                          fill="none"
-                          stroke="#45b558"
-                          strokeWidth="2"
-                          className="animate-zap-stroke"
-                        />
-                      </>
-                    )}
-                    {depthSvg.ask.area && (
-                      <>
-                        <polygon points={depthSvg.ask.area} fill="url(#heroAskGrad)" className="animate-zap-area" />
-                        <polyline
-                          points={depthSvg.ask.line}
-                          fill="none"
-                          stroke="#c06bff"
-                          strokeWidth="2"
-                          className="animate-zap-stroke"
-                        />
-                      </>
-                    )}
-                  </svg>
+                  <div>
+                    <div className="text-[10px] text-[#848b88]">On Chain Fills</div>
+                    <div className="font-mono-num mt-0.5 font-semibold text-[#9fef00]">
+                      {markets.reduce((s, m) => s + m.tradeCount, 0)} Verified
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              {/* Right Execution & VolGuard Panel */}
-              <div className="zap-card zap-card-lift animate-zap-cascade delay-580 flex flex-col justify-between p-4 lg:col-span-3">
-                <div>
-                  <div className="mb-3 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#f7f7f8]">VolGuard Hook v1</span>
-                    <span className="font-mono-num rounded-full border border-[#45b558]/40 bg-[#45b558]/15 px-2 py-0.5 text-[10px] font-semibold text-[#45b558]">
-                      {volRegime.regime}
+              {/* Right Candlestick + TWAP Chart */}
+              <div className="bg-[#0d0f0e] p-4 lg:col-span-8">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-3">
+                    <span className="text-sm font-semibold text-[#f5f7f6]">{activeMarket.id}</span>
+                    <span className="font-mono-num text-lg font-semibold text-[#9fef00]">
+                      {fmtScaled(activeMarket.lastPrice, priceDec)}
+                    </span>
+                    <span className="font-mono-num text-[11px] text-[#848b88]">
+                      Spread {activeMarket.spreadBps} bps
                     </span>
                   </div>
-
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between border-b border-white/6 pb-2">
-                      <span className="text-[#8b8988]">EWMA Volatility</span>
-                      <span className="font-mono-num font-semibold text-[#f7f7f8]">{volRegime.ewmaVolBps} bps</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-white/6 pb-2">
-                      <span className="text-[#8b8988]">Dynamic Taker Fee</span>
-                      <span className="font-mono-num font-semibold text-[#f7f7f8]">{volRegime.takerFeeBps} bps</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-white/6 pb-2">
-                      <span className="text-[#8b8988]">Maker Rebate</span>
-                      <span className="font-mono-num font-semibold text-[#45b558]">{volRegime.makerFeeBps} bps</span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-white/6 pb-2">
-                      <span className="text-[#8b8988]">Circuit Breaker</span>
-                      <span className="font-mono-num font-semibold text-[#c06bff]">
-                        ±{volRegime.circuitBreakerBps / 100}%
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#8b8988]">GnoVM Test Suite</span>
-                      <span className="font-mono-num font-semibold text-[#45b558]">10 / 10 Pass</span>
-                    </div>
-                  </div>
+                  <span className="font-mono-num text-[11px] text-[#848b88]">GnoVM ABCI Live</span>
                 </div>
-
-                <div className="mt-4 rounded-xl border border-white/8 bg-black/55 p-3 text-[11px] text-[#8b8988]">
-                  <div className="flex items-center gap-1.5 font-medium text-[#f7f7f8]">
-                    <Activity className="h-3.5 w-3.5 text-[#a020ff]" /> Live Solvency Verified
-                  </div>
-                  <p className="mt-1">Held vault assets equal user available plus locked plus protocol fees to the exact integer unit.</p>
-                </div>
+                <PriceChart market={activeMarket} trades={trades} priceDecimals={priceDec} />
               </div>
             </div>
           </div>
         </section>
 
-        {/* === FEATURES SECTION === */}
-        <RevealSection id="features" className="mx-auto max-w-[1220px] px-4 py-16 sm:py-24">
+        {/* === 2. THREE-COLUMN VOLGUARD & ORDER COMPARISON CARDS === */}
+        <RevealSection id="programs" className="mx-auto max-w-[1240px] px-4 py-20">
           <div className="mx-auto max-w-[680px] text-center">
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#c06bff]">Built for GnoVM</span>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#f7f7f8] sm:text-5xl [text-wrap:balance]">
-              Exchange primitives engineered for deterministic Go smart contracts.
+            <h2 className="text-3xl font-normal tracking-tight sm:text-5xl [text-wrap:balance]">
+              <span className="text-[#f5f7f6]">Execution regimes</span>{" "}
+              <span className="text-[#7a807d]">built for real liquidity.</span>
             </h2>
+            <p className="mt-3 text-sm text-[#848b88]">
+              VolGuard Hook Realm adapts fees and maker rebates automatically on every matched fill.
+            </p>
+
+            {/* Pill Toggle */}
+            <div className="mt-7 inline-flex rounded-full border border-white/10 bg-[#0d0f0e] p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setTierTab("regimes")}
+                className={`rounded-full px-5 py-2 font-semibold transition ${
+                  tierTab === "regimes" ? "bg-[#9fef00] text-[#090b0a]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                }`}
+              >
+                VolGuard Regimes
+              </button>
+              <button
+                type="button"
+                onClick={() => setTierTab("orders")}
+                className={`rounded-full px-5 py-2 font-semibold transition ${
+                  tierTab === "orders" ? "bg-[#9fef00] text-[#090b0a]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                }`}
+              >
+                Order Modes
+              </button>
+            </div>
           </div>
 
-          <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                icon: Layers,
-                title: "O(log N) AVL Matching",
-                body: "Strict price time FIFO queues built natively on Gno AVL trees with GTC, IOC, FOK, PostOnly, and self trade prevention.",
-              },
-              {
-                icon: ShieldCheck,
-                title: "Typed Go Hook Realms",
-                body: "Attach external realms implementing hook.MarketHook directly over cross(cur) for dynamic fees and volatility circuit breakers.",
-              },
-              {
-                icon: Grid3x3,
-                title: "Atomic Grid Liquidity",
-                body: "Deploy up to 20 symmetric PostOnly bid and ask orders around mid price in a single transaction to earn maker rebates.",
-              },
-              {
-                icon: Cpu,
-                title: "AI Agent MCP Server",
-                body: "Six ready to use Model Context Protocol tools let AI market makers inspect L2 imbalance and compute inventory skewed quotes.",
-              },
-            ].map((feat) => {
-              const Icon = feat.icon;
-              return (
-                <article key={feat.title} className="zap-card zap-card-lift flex flex-col p-6">
-                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-[#9312ff]/35 bg-[#9312ff]/15 text-[#c06bff]">
-                    <Icon className="h-5 w-5" />
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {regimeCards.map((card) => (
+              <div
+                key={card.title}
+                className={`pro-card pro-card-lift flex flex-col overflow-hidden ${
+                  card.highlight ? "border-[#9fef00]/45 shadow-[0_0_50px_-24px_rgba(159,239,0,0.35)]" : ""
+                }`}
+              >
+                {/* Header bar (Lime-crowned on center card just like Dribbble reference!) */}
+                <div
+                  className={`px-5 py-4 ${
+                    card.highlight
+                      ? "bg-[#9fef00] text-[#090b0a]"
+                      : "border-b border-white/[0.07] bg-[#141716] text-[#f5f7f6]"
+                  }`}
+                >
+                  <div
+                    className={`font-mono-num text-[10px] font-semibold tracking-widest uppercase ${
+                      card.highlight ? "text-[#090b0a]/75" : "text-[#848b88]"
+                    }`}
+                  >
+                    {card.badge}
                   </div>
-                  <h3 className="text-lg font-medium text-[#f7f7f8]">{feat.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[#8b8988] [text-wrap:pretty]">{feat.body}</p>
-                </article>
-              );
-            })}
-          </div>
-        </RevealSection>
+                  <div className="mt-0.5 text-base font-semibold tracking-wide">{card.title}</div>
+                </div>
 
-        {/* === MANDATORY WORD-BY-WORD TAGLINE REVEAL (B11) === */}
-        <section id="advantage" className="mx-auto max-w-[1220px] px-4">
-          <TaglineReveal text="Every order, every fill, and every dynamic fee rule executes transparently inside GnoVM without a single off chain sequencer." />
-        </section>
-
-        {/* === HOW IT WORKS (3 Steps) === */}
-        <RevealSection id="how-it-works" className="mx-auto max-w-[1220px] px-4 py-16 sm:py-24">
-          <div className="mx-auto max-w-[680px] text-center">
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#c06bff]">How It Works</span>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#f7f7f8] sm:text-5xl [text-wrap:balance]">
-              From testnet faucet to live on chain fills in three steps.
-            </h2>
-          </div>
-
-          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
-            {[
-              {
-                step: "01",
-                title: "Fund your escrow vault",
-                desc: "Claim 10,000 kUSD and 1.0 kBTC from r/kestrel/tokens or deposit native ugnot with phantom payment protection.",
-              },
-              {
-                step: "02",
-                title: "Place orders or atomic grids",
-                desc: "Execute Limit, Market, FOK, PostOnly, or a 20 level symmetric market making grid in one Gno transaction.",
-              },
-              {
-                step: "03",
-                title: "Verify live on gnoweb",
-                desc: "Inspect real time TWAP, VolGuard fee regimes, solvency proofs, and base64 SVG depth charts straight from onyx-1.",
-              },
-            ].map((item) => (
-              <div key={item.step} className="zap-card p-6">
-                <div className="font-mono-num text-xs font-semibold text-[#c06bff]">STEP {item.step}</div>
-                <h3 className="mt-2 text-xl font-medium text-[#f7f7f8]">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#8b8988] [text-wrap:pretty]">{item.desc}</p>
+                {/* Metric Rows with Horizontal Progress Tracks */}
+                <div className="flex-1 space-y-4 p-5">
+                  {card.rows.map((row) => (
+                    <div key={row.label}>
+                      <div className="mb-1.5 flex items-center justify-between text-xs">
+                        <span className="text-[#848b88]">{row.label}</span>
+                        <span className="font-mono-num font-semibold text-[#f5f7f6]">{row.value}</span>
+                      </div>
+                      <div className="h-1 w-full overflow-hidden rounded-full bg-[#1c201e]">
+                        <div
+                          className="h-full rounded-full bg-[#9fef00]"
+                          style={{ width: `${row.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
+
+          <div className="mt-9 text-center">
+            <button
+              onClick={() => onLaunchTerminal()}
+              className="pro-btn-lime px-8 py-3 text-xs tracking-widest uppercase"
+            >
+              Start Trading
+            </button>
+          </div>
         </RevealSection>
 
-        {/* === FAQ SECTION === */}
-        <RevealSection id="faq" className="mx-auto max-w-[820px] px-4 py-16 sm:py-24">
+        {/* === 3. MONOCHROME STACK STRIP === */}
+        <section className="border-y border-white/[0.06] bg-[#080a09] px-4 py-7">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-6">
+            <span className="text-[10px] font-semibold tracking-[0.22em] text-[#5d6360] uppercase">Powered By</span>
+            <div className="flex flex-wrap items-center gap-8 text-xs font-semibold tracking-[0.14em] text-[#7a807d] uppercase">
+              <span>Gno.land onyx-1</span>
+              <span>GnoVM v1.8.1</span>
+              <span>Native AVL Trees</span>
+              <span>GRC20 Canonical</span>
+              <span>Adena Wallet</span>
+              <span>MCP Agents</span>
+            </div>
+          </div>
+        </section>
+
+        {/* === 4. ALL-IN-ONE TOOLS (2-COLUMN SPLIT) === */}
+        <RevealSection id="tools" className="mx-auto max-w-[1240px] px-4 py-20 sm:py-24">
+          <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
+            {/* Left Dotted Wireframe Telemetry Card */}
+            <div className="pro-card overflow-hidden p-8 lg:col-span-5">
+              <div
+                className="relative flex h-64 flex-col items-center justify-center rounded-xl border border-white/[0.06] bg-[#080a09] p-6"
+                style={{
+                  backgroundImage: "radial-gradient(rgba(159,239,0,0.22) 1px, transparent 1px)",
+                  backgroundSize: "18px 18px",
+                }}
+              >
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  {[
+                    { name: "AVL Engine", stat: "O(log N)" },
+                    { name: "VolGuard", stat: "Dynamic bps" },
+                    { name: "Escrow Vault", stat: "Zero Dust" },
+                    { name: "MCP Server", stat: "6 AI Tools" },
+                  ].map((node) => (
+                    <div
+                      key={node.name}
+                      className="rounded-xl border border-[#9fef00]/30 bg-[#0d0f0e]/95 px-4 py-3 text-center shadow-[0_0_24px_-12px_rgba(159,239,0,0.45)]"
+                    >
+                      <div className="font-semibold text-[#f5f7f6]">{node.name}</div>
+                      <div className="font-mono-num mt-0.5 text-[11px] text-[#9fef00]">{node.stat}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right 2-Column Checkmark List */}
+            <div className="lg:col-span-7">
+              <h2 className="text-3xl font-normal tracking-tight sm:text-5xl [text-wrap:balance]">
+                <span className="text-[#f5f7f6]">Trade with complete</span>{" "}
+                <span className="text-[#7a807d]">all in one execution tools.</span>
+              </h2>
+              <p className="mt-4 max-w-[540px] text-sm leading-relaxed text-[#848b88]">
+                Every primitive required for institutional market making and transparent spot trading runs natively inside
+                audited Gno packages.
+              </p>
+
+              <div className="mt-7 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                {[
+                  "O(log N) AVL price time book",
+                  "Typed Go MarketHook realms",
+                  "Phantom payment OriginSend guard",
+                  "Atomic 20 level grid orders",
+                  "Self trade prevention built in",
+                  "Block weighted TWAP oracle",
+                  "100% on chain gnoweb SVG depth",
+                  "AI market maker MCP server",
+                ].map((item) => (
+                  <div key={item} className="flex items-center gap-2.5 text-[#d5dad7]">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#9fef00]/15 text-[#9fef00]">
+                      <Check className="h-3 w-3" />
+                    </span>
+                    <span>{item}</span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-8">
+                <button
+                  onClick={() => onLaunchTerminal()}
+                  className="pro-btn-lime inline-flex items-center gap-2 px-6 py-2.5 text-xs tracking-wider uppercase"
+                >
+                  Open Live Terminal <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </RevealSection>
+
+        {/* === 5. WORD-BY-WORD TAGLINE REVEAL === */}
+        <section className="mx-auto max-w-[1240px] px-4">
+          <TaglineReveal text="Every order, every fill, and every dynamic fee rule executes transparently inside GnoVM without a single off chain sequencer." />
+        </section>
+
+        {/* === 6. BENTO ARCHITECTURE GRID === */}
+        <RevealSection id="bento" className="mx-auto max-w-[1240px] px-4 py-16 sm:py-24">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* Top-left wide card */}
+            <div className="pro-card pro-card-lift flex flex-col justify-between p-6 lg:col-span-7">
+              <div>
+                <div className="font-mono-num text-[11px] text-[#9fef00] uppercase">Deterministic Matching</div>
+                <h3 className="mt-1.5 text-2xl font-medium text-[#f5f7f6]">Zero slippage limit execution</h3>
+                <p className="mt-2 max-w-md text-sm text-[#848b88]">
+                  Live resting bids and asks clear at exact tick boundaries with integer fixed point math and zero
+                  rounding dust.
+                </p>
+              </div>
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-white/[0.06] bg-[#080a09] p-4">
+                <div className="flex items-center gap-3 font-mono-num text-xs">
+                  <span className="rounded-md border border-[#22c55e]/30 bg-[#22c55e]/10 px-2.5 py-1 text-[#22c55e]">
+                    BID {fmtScaled(activeMarket.bestBid, priceDec)}
+                  </span>
+                  <span className="rounded-md border border-[#9fef00]/40 bg-[#9fef00]/15 px-2.5 py-1 text-[#9fef00]">
+                    TWAP {fmtScaled(activeMarket.twap, priceDec)}
+                  </span>
+                  <span className="rounded-md border border-[#ef4444]/30 bg-[#ef4444]/10 px-2.5 py-1 text-[#ef4444]">
+                    ASK {fmtScaled(activeMarket.bestAsk, priceDec)}
+                  </span>
+                </div>
+                <button
+                  onClick={() => onLaunchTerminal(activeMarket.id)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#9fef00] hover:underline"
+                >
+                  Trade {activeMarket.id} <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Top-right card */}
+            <div className="pro-card pro-card-lift flex flex-col justify-between p-6 lg:col-span-5">
+              <div>
+                <div className="font-mono-num text-[11px] text-[#c6d632] uppercase">Verifiable Solvency</div>
+                <h3 className="mt-1.5 text-2xl font-medium text-[#f5f7f6]">Live gnoweb SVG & proofs</h3>
+                <p className="mt-2 text-sm text-[#848b88]">
+                  Inspect live vault solvency, protocol fees, and base64 SVG depth charts straight from onyx-1.
+                </p>
+              </div>
+              <div className="mt-6 flex items-center justify-between rounded-xl border border-white/[0.06] bg-[#080a09] p-4">
+                <div className="flex items-center gap-2 text-xs text-[#f5f7f6]">
+                  <ShieldCheck className="h-4 w-4 text-[#9fef00]" /> 10 / 10 Gno v1.8.1 Tests Passing
+                </div>
+                <a
+                  href={`${ONYX_BASE}/dex`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#9fef00] hover:underline"
+                >
+                  gnoweb <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            </div>
+
+            {/* Bottom full-width architecture flow card */}
+            <div className="pro-card p-6 lg:col-span-12">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-mono-num text-[11px] text-[#9fef00] uppercase">Cross Realm Flow</div>
+                  <h3 className="mt-1 text-xl font-medium text-[#f5f7f6]">Composable GnoVM execution pipeline</h3>
+                </div>
+                <span className="font-mono-num flex items-center gap-1.5 text-xs text-[#848b88]">
+                  <Activity className="h-3.5 w-3.5 text-[#9fef00]" /> Zero ABI Serialization
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                {[
+                  { tag: "01", title: "Trader / Adena / MCP", sub: "MsgCall signed tx" },
+                  { tag: "02", title: "r/kestrel/dex", sub: "Escrow & AVL matching" },
+                  { tag: "03", title: "r/kestrel/volhook", sub: "cross(cur) dynamic fees" },
+                  { tag: "04", title: "On Chain Settlement", sub: "Zero dust & SVG Render" },
+                ].map((node) => (
+                  <div key={node.tag} className="rounded-xl border border-white/[0.08] bg-[#080a09] p-4">
+                    <div className="font-mono-num text-[10px] font-semibold text-[#9fef00]">STAGE {node.tag}</div>
+                    <div className="mt-1 text-sm font-semibold text-[#f5f7f6]">{node.title}</div>
+                    <div className="mt-0.5 text-xs text-[#848b88]">{node.sub}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </RevealSection>
+
+        {/* === 7. FAQ ACCORDION === */}
+        <RevealSection id="faq" className="mx-auto max-w-[820px] px-4 py-16">
           <div className="text-center">
-            <span className="text-xs font-semibold uppercase tracking-widest text-[#c06bff]">FAQ</span>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#f7f7f8] sm:text-4xl">
-              Architecture and trading questions.
+            <h2 className="text-3xl font-normal tracking-tight sm:text-4xl">
+              <span className="text-[#f5f7f6]">Frequently asked</span>{" "}
+              <span className="text-[#7a807d]">questions.</span>
             </h2>
           </div>
 
-          <div className="mt-10 space-y-3">
+          <div className="mt-9 space-y-2.5">
             {FAQ_ITEMS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className="zap-card overflow-hidden">
+                <div key={item.q} className="pro-card overflow-hidden">
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-medium text-[#f7f7f8] transition hover:text-[#d896ff]"
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-medium text-[#f5f7f6] transition hover:text-[#9fef00]"
                   >
                     <span>{item.q}</span>
                     <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-[#8b8988] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                        isOpen ? "rotate-180 text-[#c06bff]" : ""
+                      className={`h-4 w-4 shrink-0 text-[#848b88] transition-transform duration-300 ${
+                        isOpen ? "rotate-180 text-[#9fef00]" : ""
                       }`}
                     />
                   </button>
                   {isOpen && (
-                    <div className="border-t border-white/8 px-5 py-4 text-sm leading-relaxed text-[#8b8988] [text-wrap:pretty]">
+                    <div className="border-t border-white/[0.07] px-5 py-4 text-sm leading-relaxed text-[#848b88]">
                       {item.a}
                     </div>
                   )}
@@ -611,70 +712,59 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
           </div>
         </RevealSection>
 
-        {/* === FINAL CTA === */}
-        <RevealSection className="mx-auto max-w-[1040px] px-4 pt-6 pb-20">
-          <div className="zap-shell overflow-hidden px-6 py-12 text-center sm:px-12 sm:py-16">
-            <div className="relative z-10 mx-auto max-w-[620px]">
-              <h2 className="text-3xl font-semibold tracking-tight text-[#f7f7f8] sm:text-5xl [text-wrap:balance]">
-                Ready to trade on Gno.land?
-              </h2>
-              <p className="mt-3 text-sm text-[#8b8988] sm:text-base [text-wrap:pretty]">
-                Open the live onyx-1 terminal, explore real resting liquidity, or deploy your own market making grid.
-              </p>
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  onClick={() => onLaunchTerminal()}
-                  className="zap-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold"
-                >
-                  <Terminal className="h-4 w-4" /> Launch Live Terminal
-                </button>
-                <a
-                  href={`${ONYX_BASE}/dex`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="zap-btn-secondary inline-flex items-center gap-1.5 px-5 py-3 text-sm font-medium"
-                >
-                  Open gnoweb Realm <ExternalLink className="h-3.5 w-3.5 text-[#c06bff]" />
-                </a>
-              </div>
+        {/* === 8. BOTTOM CTA === */}
+        <RevealSection className="mx-auto max-w-[1120px] px-4 pt-6 pb-20">
+          <div className="pro-shell overflow-hidden px-6 py-14 text-center sm:px-12">
+            <div className="font-mono-num text-[11px] font-semibold tracking-[0.2em] text-[#c6d632] uppercase">
+              Start Trading On Chain
+            </div>
+            <h2 className="mt-2.5 text-3xl font-normal tracking-tight sm:text-5xl [text-wrap:balance]">
+              <span className="text-[#f5f7f6]">Launch the live Kestrel</span>{" "}
+              <span className="text-[#7a807d]">terminal today.</span>
+            </h2>
+            <p className="mx-auto mt-3 max-w-lg text-sm text-[#848b88]">
+              Inspect real resting orderbooks on onyx-1, claim testnet tokens, or deploy a single transaction grid.
+            </p>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <button
+                onClick={() => onLaunchTerminal()}
+                className="pro-btn-lime inline-flex items-center gap-2 px-7 py-3 text-xs tracking-wider uppercase"
+              >
+                <Terminal className="h-4 w-4" /> Start From Today
+              </button>
+              <a
+                href={`${ONYX_BASE}/dex`}
+                target="_blank"
+                rel="noreferrer"
+                className="pro-btn-outline inline-flex items-center gap-1.5 px-6 py-3 text-xs font-medium"
+              >
+                View gnoweb Realm <ExternalLink className="h-3.5 w-3.5 text-[#9fef00]" />
+              </a>
             </div>
           </div>
         </RevealSection>
       </main>
 
-      {/* Semantic Footer with Live On-Chain Links */}
-      <footer className="relative z-10 border-t border-white/10 bg-black/80 px-4 py-10">
-        <div className="mx-auto flex max-w-[1220px] flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+      {/* Footer */}
+      <footer className="relative z-10 border-t border-white/[0.08] bg-[#050606] px-4 py-10">
+        <div className="mx-auto flex max-w-[1240px] flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
           <div>
             <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-[#a020ff]" />
-              <span className="text-sm font-semibold text-[#f7f7f8]">Kestrel</span>
-              <span className="text-xs text-[#8b8988]">· Gnome Tavern Hackathon (Gno v1.8.1)</span>
+              <TrendingUp className="h-4 w-4 text-[#9fef00]" />
+              <span className="text-sm font-semibold tracking-wider uppercase">Kestrel</span>
+              <span className="text-xs text-[#848b88]">· Gno.land onyx-1 CLOB</span>
             </div>
-            <p className="mt-1.5 text-xs text-[#8b8988]">
-              Open source Gno smart contracts deployed live on onyx-1 testnet.
+            <p className="mt-1 text-xs text-[#5d6360]">
+              Open source Gno v1.8.1 smart contracts for the Gnome Tavern Hackathon.
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs text-[#8b8988]">
-            <a href={`${ONYX_BASE}/dex`} target="_blank" rel="noreferrer" className="transition hover:text-[#f7f7f8]">
-              r/dex
-            </a>
-            <a href={`${ONYX_BASE}/volhook`} target="_blank" rel="noreferrer" className="transition hover:text-[#f7f7f8]">
-              r/volhook
-            </a>
-            <a href={`${ONYX_BASE}/tokens`} target="_blank" rel="noreferrer" className="transition hover:text-[#f7f7f8]">
-              r/tokens
-            </a>
-            <a href={`${ONYX_PKG_BASE}/orderbook`} target="_blank" rel="noreferrer" className="transition hover:text-[#f7f7f8]">
-              p/orderbook
-            </a>
-            <a href={`${ONYX_PKG_BASE}/hook`} target="_blank" rel="noreferrer" className="transition hover:text-[#f7f7f8]">
-              p/hook
-            </a>
-            <a href={`${ONYX_PKG_BASE}/tickmath`} target="_blank" rel="noreferrer" className="transition hover:text-[#f7f7f8]">
-              p/tickmath
-            </a>
+          <div className="flex flex-wrap items-center gap-4 font-mono-num text-xs text-[#848b88]">
+            <a href={`${ONYX_BASE}/dex`} target="_blank" rel="noreferrer" className="hover:text-[#9fef00]">r/dex</a>
+            <a href={`${ONYX_BASE}/volhook`} target="_blank" rel="noreferrer" className="hover:text-[#9fef00]">r/volhook</a>
+            <a href={`${ONYX_BASE}/tokens`} target="_blank" rel="noreferrer" className="hover:text-[#9fef00]">r/tokens</a>
+            <a href={`${ONYX_PKG_BASE}/orderbook`} target="_blank" rel="noreferrer" className="hover:text-[#9fef00]">p/orderbook</a>
+            <a href={`${ONYX_PKG_BASE}/hook`} target="_blank" rel="noreferrer" className="hover:text-[#9fef00]">p/hook</a>
+            <a href={`${ONYX_PKG_BASE}/tickmath`} target="_blank" rel="noreferrer" className="hover:text-[#9fef00]">p/tickmath</a>
           </div>
         </div>
       </footer>
