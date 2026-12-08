@@ -7,11 +7,12 @@ interface RevealSectionProps {
 }
 
 /**
- * One-shot IntersectionObserver scroll reveal (32px upward rise, 700ms expo-out curve).
- * Never replays on scroll back up; respects prefers-reduced-motion.
+ * Snappy one-shot IntersectionObserver scroll reveal (14px upward rise, 480ms expo-out).
+ * Positive rootMargin ensures sections begin illuminating immediately as they approach
+ * the viewport so users never encounter blank dark dead zones while scrolling.
  */
 export function RevealSection({ id, className = "", children }: RevealSectionProps) {
-  const ref = useRef<HTMLElement | null>(null);
+  const ref = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -30,21 +31,21 @@ export function RevealSection({ id, className = "", children }: RevealSectionPro
           observer.disconnect();
         }
       },
-      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+      { threshold: 0.01, rootMargin: "0px 0px 100px 0px" }
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
   return (
-    <section
+    <div
       id={id}
       ref={ref}
-      className={`transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        visible ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
+      className={`transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        visible ? "translate-y-0 opacity-100" : "translate-y-3.5 opacity-0"
       } ${className}`}
     >
       {children}
-    </section>
+    </div>
   );
 }

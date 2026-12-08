@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Radio,
   Wallet,
@@ -10,6 +10,8 @@ import {
   ShieldCheck,
   CandlestickChart,
   AreaChart,
+  Sparkles,
+  X,
 } from "lucide-react";
 import { KestrelLogo } from "./KestrelLogo";
 import { PriceChart } from "./PriceChart";
@@ -40,9 +42,15 @@ interface TerminalViewProps {
 type ChartMode = "candles" | "depth";
 type BottomTab = "orders" | "balances" | "fills" | "hook";
 
+interface ToastState {
+  kind: "ok" | "err";
+  msg: string;
+  offerSandbox?: boolean;
+}
+
 /**
- * Hyperliquid-style full-bleed 1px hairline-divided CLOB trading workstation
- * powered by live Gno.land onyx-1 ABCI vm/qeval RPC + Adena Wallet.
+ * Full-bleed 100dvh locked CLOB trading workstation
+ * powered by live Gno.land onyx-1 ABCI vm/qeval RPC + Adena Wallet + Instant Sandbox.
  */
 export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: TerminalViewProps) {
   const sim = useMemo(() => new KestrelSimEngine(), []);
@@ -64,7 +72,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
   const [vaultOpen, setVaultOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const marketMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [markets, setMarkets] = useState<MarketInfo[]>(() => sim.getMarkets());
   const [orderbook, setOrderbook] = useState<OrderbookData>(() => sim.getOrderbook(initialMarketId, 12));
@@ -72,10 +82,30 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [userState, setUserState] = useState<UserState>(() => sim.getUserState());
   const [volRegime, setVolRegime] = useState<VolHookRegime>(() => sim.getVolRegime(initialMarketId));
 
-  const showToast = (kind: "ok" | "err", msg: string) => {
-    setToast({ kind, msg });
-    setTimeout(() => setToast(null), 4500);
-  };
+  const showToast = useCallback((kind: "ok" | "err", msg: string, offerSandbox = false) => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    setToast({ kind, msg, offerSandbox });
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 5000);
+  }, []);
+
+  // Close market dropdown on outside click or Escape
+  useEffect(() => {
+    if (!marketMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (marketMenuRef.current && !marketMenuRef.current.contains(e.target as Node)) {
+        setMarketMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMarketMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [marketMenuOpen]);
 
   const refresh = useCallback(async () => {
     if (mode === "sim") {
@@ -103,7 +133,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     } catch (err) {
       showToast("err", `Live RPC error: ${(err as Error).message}`);
     }
-  }, [mode, activeMarketId, sim, liveClient, walletAddr]);
+  }, [mode, activeMarketId, sim, liveClient, walletAddr, showToast]);
 
   useEffect(() => {
     refresh();
@@ -112,15 +142,30 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const activeMarket = markets.find((m) => m.id === activeMarketId) || markets[0];
   const priceDecimals = activeMarketId === "kBTC-kUSD" ? 2 : 4;
 
+  const switchToSandbox = useCallback(() => {
+    setMode("sim");
+    setWalletAddr(sim.traderAddress);
+    setMarketMenuOpen(false);
+    showToast("ok", "Sandbox Mode active — instant local execution with funded balances");
+  }, [sim.traderAddress, showToast]);
+
+  const switchToLive = useCallback(() => {
+    setMode("live");
+    if (!adenaConnected) setWalletAddr(LIVE_DEFAULT_VIEW_ADDR);
+    setMarketMenuOpen(false);
+    setToast(null);
+  }, [adenaConnected]);
+
   const handleConnectAdena = async () => {
+    setMarketMenuOpen(false);
     try {
       const addr = await liveClient.connectAdena();
       setWalletAddr(addr);
       setAdenaConnected(true);
       setMode("live");
-      showToast("ok", `Connected Adena: ${addr.slice(0, 10)}...${addr.slice(-4)}`);
+      showToast("ok", `Adena connected: ${addr.slice(0, 10)}...${addr.slice(-6)}`);
     } catch (err) {
-      showToast("err", (err as Error).message);
+      showToast("err", (err as Error).message, true);
     }
   };
 
@@ -128,42 +173,53 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     setBusy(true);
     try {
       const msg = await fn();
-      showToast("ok", msg);
       await refresh();
+      showToast("ok", msg);
     } catch (err) {
-      showToast("err", (err as Error).message);
+      const msg = (err as Error).message;
+      showToast("err", msg, msg.toLowerCase().includes("adena"));
     } finally {
       setBusy(false);
     }
   };
 
-  const handlePlaceLimit = (side: OrderSide, price: number, qty: number, tif: OrderTIF) =>
+  const handlePlaceLimit = (side: OrderSide, priceScaled: number, qtyScaled: number, tif: OrderTIF) =>
     runAction(async () => {
-      if (mode === "sim") return sim.placeLimit(activeMarketId, side, price, qty, tif);
-      await liveClient.placeLimit(walletAddr, activeMarketId, side, price, qty, tif);
+      if (mode === "sim") {
+        return sim.placeLimit(activeMarketId, side, priceScaled, qtyScaled, tif);
+      }
+      if (!adenaConnected) throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
+      await liveClient.placeLimit(walletAddr, activeMarketId, side, priceScaled, qtyScaled, tif);
       return "Limit order broadcast to onyx-1";
     });
 
-  const handlePlaceMarket = (side: OrderSide, qty: number) =>
+  const handlePlaceMarket = (side: OrderSide, qtyScaled: number) =>
     runAction(async () => {
-      if (mode === "sim") return sim.placeMarket(activeMarketId, side, qty);
-      await liveClient.placeMarket(walletAddr, activeMarketId, side, qty);
+      if (mode === "sim") {
+        return sim.placeMarket(activeMarketId, side, qtyScaled);
+      }
+      if (!adenaConnected) throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
+      await liveClient.placeMarket(walletAddr, activeMarketId, side, qtyScaled);
       return "Market order broadcast to onyx-1";
     });
 
-  const handlePlaceGrid = (lower: number, upper: number, levels: number, qty: number) =>
+  const handlePlaceGrid = (lowerScaled: number, upperScaled: number, levels: number, qtyScaled: number) =>
     runAction(async () => {
-      if (mode === "sim") return sim.placeGrid(activeMarketId, lower, upper, levels, qty);
-      await liveClient.placeGrid(walletAddr, activeMarketId, lower, upper, levels, qty);
-      return "Atomic grid broadcast to onyx-1";
+      if (mode === "sim") {
+        return sim.placeGrid(activeMarketId, lowerScaled, upperScaled, levels, qtyScaled);
+      }
+      if (!adenaConnected) throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
+      await liveClient.placeGrid(walletAddr, activeMarketId, lowerScaled, upperScaled, levels, qtyScaled);
+      return `1-TX Atomic Grid (${levels} levels) broadcast to onyx-1`;
     });
 
   const handleCancel = (marketId: string, orderId: number) =>
     runAction(async () => {
       if (mode === "sim") {
         sim.cancelOrder(marketId, orderId);
-        return `Cancelled order #${orderId}`;
+        return `Order #${orderId} cancelled & escrow refunded`;
       }
+      if (!adenaConnected) throw new Error("Connect Adena to cancel live orders.");
       await liveClient.cancelOrder(walletAddr, marketId, orderId);
       return `Cancel #${orderId} broadcast to onyx-1`;
     });
@@ -172,38 +228,47 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     runAction(async () => {
       if (mode === "sim") {
         sim.faucet(symbol);
-        return `Minted testnet ${symbol} into vault`;
+        return `Faucet credited ${symbol} in Sandbox`;
       }
+      if (!adenaConnected) throw new Error("Connect Adena for onyx-1 faucet.");
       await liveClient.faucet(walletAddr, symbol);
-      return `Faucet tx broadcast for ${symbol}`;
+      return `Faucet ${symbol} broadcast to onyx-1`;
     });
 
-  const handleDeposit = (asset: string, amt: number) =>
+  const handleDeposit = (asset: string, amountScaled: number) =>
     runAction(async () => {
       if (mode === "sim") {
-        sim.deposit(asset, amt);
-        return `Deposited ${fmtScaled(amt, 3)} ${assetLabel(asset)}`;
+        sim.deposit(asset, amountScaled);
+        return `Deposited ${fmtScaled(amountScaled, asset === "kUSD" ? 2 : 4)} ${assetLabel(asset)}`;
       }
-      if (asset === "ugnot") await liveClient.depositGNOT(walletAddr, amt);
-      else await liveClient.depositToken(walletAddr, asset, amt);
+      if (!adenaConnected) throw new Error("Connect Adena to deposit.");
+      if (asset === "ugnot") {
+        await liveClient.depositGNOT(walletAddr, amountScaled);
+      } else {
+        await liveClient.depositToken(walletAddr, asset as "kUSD" | "kBTC", amountScaled);
+      }
       return "Deposit broadcast to onyx-1";
     });
 
-  const handleWithdraw = (asset: string, amt: number) =>
+  const handleWithdraw = (asset: string, amountScaled: number) =>
     runAction(async () => {
       if (mode === "sim") {
-        sim.withdraw(asset, amt);
-        return `Withdrew ${fmtScaled(amt, 3)} ${assetLabel(asset)}`;
+        sim.withdraw(asset, amountScaled);
+        return `Withdrew ${fmtScaled(amountScaled, asset === "kUSD" ? 2 : 4)} ${assetLabel(asset)}`;
       }
-      if (asset === "ugnot") await liveClient.withdrawGNOT(walletAddr, amt);
-      else await liveClient.withdrawToken(walletAddr, asset, amt);
+      if (!adenaConnected) throw new Error("Connect Adena to withdraw.");
+      if (asset === "ugnot") {
+        await liveClient.withdrawGNOT(walletAddr, amountScaled);
+      } else {
+        await liveClient.withdrawToken(walletAddr, asset, amountScaled);
+      }
       return "Withdraw broadcast to onyx-1";
     });
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#080808] text-[#f5f7f6]">
-      {/* === 1. HYPERLIQUID-STYLE 44PX TOP NAV BAR === */}
-      <header className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#080a09] px-3 text-xs">
+    <div className="flex min-h-screen flex-col bg-[#08080a] text-[#fafafa] lg:h-dvh lg:overflow-hidden">
+      {/* === 1. COMPACT 44PX TOP NAV BAR === */}
+      <header className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#09090b] px-3 text-xs">
         <div className="flex items-center gap-5">
           <button onClick={onBackHome} className="flex items-center gap-2 font-semibold tracking-tight">
             <KestrelLogo size={24} variant="dark" />
@@ -211,18 +276,24 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           </button>
 
           <nav className="hidden items-center gap-4 text-[11px] font-medium md:flex">
-            <span className="text-[#ffffff]">Trade</span>
-            <button onClick={onBackHome} className="text-[#848b88] transition hover:text-[#f5f7f6]">
+            <span className="text-white">Trade</span>
+            <button onClick={onBackHome} className="text-[#8e8e96] transition hover:text-white">
               Overview
             </button>
-            <button onClick={() => setVaultOpen(true)} className="text-[#848b88] transition hover:text-[#f5f7f6]">
-              Vault & Faucet
+            <button
+              onClick={() => {
+                setMarketMenuOpen(false);
+                setVaultOpen(true);
+              }}
+              className="text-[#8e8e96] transition hover:text-white"
+            >
+              Vault &amp; Faucet
             </button>
             <a
               href={`https://onyx.testnets.gno.land/r/${namespace}/dex:${activeMarket.id}`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-[#848b88] transition hover:text-[#f5f7f6]"
+              className="inline-flex items-center gap-1 text-[#8e8e96] transition hover:text-white"
             >
               gnoweb SVG <ExternalLink className="h-3 w-3" />
             </a>
@@ -230,7 +301,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               href={`https://onyx.testnets.gno.land/r/${namespace}/volhook`}
               target="_blank"
               rel="noreferrer"
-              className="text-[#848b88] transition hover:text-[#f5f7f6]"
+              className="text-[#8e8e96] transition hover:text-white"
             >
               VolGuard
             </a>
@@ -238,26 +309,22 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Sim / onyx-1 Toggle */}
-          <div className="flex items-center rounded border border-white/[0.09] bg-[#111514] p-0.5 text-[11px]">
+          {/* Unmistakable Sandbox / onyx-1 Live Segmented Pill */}
+          <div className="flex items-center rounded-md border border-white/[0.1] bg-[#131317] p-0.5 text-[11px]">
             <button
-              onClick={() => {
-                setMode("sim");
-                setWalletAddr(sim.traderAddress);
-              }}
-              className={`rounded px-2 py-0.5 font-medium transition ${
-                mode === "sim" ? "bg-[#222725] text-[#d4d4d4]" : "text-[#848b88] hover:text-[#f5f7f6]"
+              type="button"
+              onClick={switchToSandbox}
+              className={`flex items-center gap-1 rounded px-2.5 py-0.5 font-medium transition ${
+                mode === "sim" ? "bg-white text-[#08080a] font-semibold" : "text-[#8e8e96] hover:text-white"
               }`}
             >
-              Sim
+              <Sparkles className="h-3 w-3" /> Sandbox
             </button>
             <button
-              onClick={() => {
-                setMode("live");
-                if (!adenaConnected) setWalletAddr(LIVE_DEFAULT_VIEW_ADDR);
-              }}
-              className={`flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
-                mode === "live" ? "bg-[#ffffff]/15 text-[#ffffff]" : "text-[#848b88] hover:text-[#f5f7f6]"
+              type="button"
+              onClick={switchToLive}
+              className={`flex items-center gap-1 rounded px-2.5 py-0.5 font-medium transition ${
+                mode === "live" ? "bg-white text-[#08080a] font-semibold" : "text-[#8e8e96] hover:text-white"
               }`}
             >
               <Radio className="h-3 w-3" /> onyx-1
@@ -265,46 +332,52 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           </div>
 
           <button
-            onClick={() => setVaultOpen(true)}
-            className="hidden items-center gap-1 rounded border border-white/[0.1] bg-[#111514] px-2.5 py-1 text-[11px] font-medium text-[#f5f7f6] hover:border-[#ffffff]/40 sm:inline-flex"
+            type="button"
+            onClick={() => {
+              setMarketMenuOpen(false);
+              setVaultOpen(true);
+            }}
+            className="hidden items-center gap-1 rounded-md border border-white/[0.1] bg-[#131317] px-2.5 py-1 text-[11px] font-medium text-white transition hover:border-white/35 sm:inline-flex"
           >
-            <Landmark className="h-3 w-3 text-[#ffffff]" /> Deposit
+            <Landmark className="h-3 w-3" /> Deposit
           </button>
 
           <button
+            type="button"
             onClick={handleConnectAdena}
-            className="inline-flex items-center gap-1.5 rounded bg-[#ffffff] px-3 py-1 text-[11px] font-semibold text-[#080808] transition hover:bg-[#e5e5e5]"
+            className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1 text-[11px] font-semibold text-[#08080a] transition hover:bg-[#e4e4e7]"
           >
             <Wallet className="h-3 w-3" />
             {adenaConnected ? `${walletAddr.slice(0, 7)}...${walletAddr.slice(-4)}` : "Connect"}
           </button>
 
           <button
+            type="button"
             onClick={refresh}
             title="Refresh chain state"
-            className="rounded border border-white/[0.08] p-1 text-[#848b88] hover:text-[#f5f7f6]"
+            className="rounded-md border border-white/[0.08] p-1 text-[#8e8e96] transition hover:border-white/25 hover:text-white"
           >
             <RefreshCw className="h-3.5 w-3.5" />
           </button>
         </div>
       </header>
 
-      {/* === 2. HYPERLIQUID-STYLE 48PX MARKET TICKER BAR === */}
-      <div className="relative z-20 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/[0.08] bg-[#0b0b0b] px-3 py-2 text-xs">
-        {/* Pair Dropdown */}
-        <div className="relative">
+      {/* === 2. COMPACT 46PX MARKET TICKER BAR === */}
+      <div className="relative z-20 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-1.5 border-b border-white/[0.08] bg-[#0b0b0d] px-3 py-1.5 text-xs">
+        {/* Pair Dropdown with Click-Outside Dismissal */}
+        <div ref={marketMenuRef} className="relative">
           <button
             type="button"
             onClick={() => setMarketMenuOpen((v) => !v)}
-            className="flex items-center gap-2 rounded bg-[#141817] px-2.5 py-1 text-sm font-semibold text-[#f5f7f6] hover:bg-[#1c211f]"
+            className="flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#141418] px-2.5 py-1 text-sm font-semibold text-white transition hover:border-white/25 hover:bg-[#1a1a20]"
           >
             <span>{activeMarket.id}</span>
-            <span className="rounded bg-[#ffffff]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#ffffff]">SPOT</span>
-            <ChevronDown className="h-3.5 w-3.5 text-[#848b88]" />
+            <span className="rounded bg-white/[0.12] px-1.5 py-0.5 text-[10px] font-semibold text-white">SPOT</span>
+            <ChevronDown className={`h-3.5 w-3.5 text-[#8e8e96] transition-transform ${marketMenuOpen ? "rotate-180" : ""}`} />
           </button>
 
           {marketMenuOpen && (
-            <div className="absolute left-0 mt-1.5 w-56 rounded-lg border border-white/[0.1] bg-[#0d100f] p-1.5 shadow-2xl">
+            <div className="absolute left-0 mt-1.5 w-56 rounded-lg border border-white/[0.12] bg-[#111114] p-1.5 shadow-2xl">
               {markets.map((m) => {
                 const dec = m.id === "kBTC-kUSD" ? 2 : 4;
                 return (
@@ -316,11 +389,11 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                       setSelectedPrice(null);
                       setMarketMenuOpen(false);
                     }}
-                    className={`flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-xs transition ${
-                      m.id === activeMarketId ? "bg-[#1a201e] text-[#ffffff]" : "text-[#f5f7f6] hover:bg-white/[0.05]"
+                    className={`flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs transition ${
+                      m.id === activeMarketId ? "bg-white/[0.1] font-semibold text-white" : "text-[#d4d4d8] hover:bg-white/[0.05]"
                     }`}
                   >
-                    <span className="font-semibold">{m.id}</span>
+                    <span>{m.id}</span>
                     <span className="font-mono-num">{fmtScaled(m.lastPrice || m.midPrice, dec)}</span>
                   </button>
                 );
@@ -331,68 +404,55 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
         {/* Inline Ticker Metrics */}
         <div>
-          <div className="text-[10px] text-[#6d7471]">Mark</div>
-          <div className="font-mono-num font-semibold text-[#f5f7f6]">{fmtScaled(activeMarket.lastPrice, priceDecimals)}</div>
+          <div className="text-[10px] text-[#71717a]">Mark</div>
+          <div className="font-mono-num font-semibold text-white">{fmtScaled(activeMarket.lastPrice, priceDecimals)}</div>
         </div>
         <div>
-          <div className="text-[10px] text-[#6d7471]">Oracle TWAP</div>
-          <div className="font-mono-num font-medium text-[#ffffff]">{fmtScaled(activeMarket.twap, priceDecimals)}</div>
+          <div className="text-[10px] text-[#71717a]">Oracle TWAP</div>
+          <div className="font-mono-num font-medium text-[#e4e4e7]">{fmtScaled(activeMarket.twap, priceDecimals)}</div>
         </div>
         <div>
-          <div className="text-[10px] text-[#6d7471]">Best Bid / Ask</div>
+          <div className="text-[10px] text-[#71717a]">Best Bid / Ask</div>
           <div className="font-mono-num">
             <span className="text-[#22c55e]">{fmtScaled(activeMarket.bestBid, priceDecimals)}</span>
-            <span className="text-[#5d6360]"> / </span>
+            <span className="text-[#52525b]"> / </span>
             <span className="text-[#ef4444]">{fmtScaled(activeMarket.bestAsk, priceDecimals)}</span>
           </div>
         </div>
         <div>
-          <div className="text-[10px] text-[#6d7471]">Spread</div>
-          <div className="font-mono-num text-[#d4d4d4]">{activeMarket.spreadBps} bps</div>
+          <div className="text-[10px] text-[#71717a]">Spread</div>
+          <div className="font-mono-num text-[#d4d4d8]">{activeMarket.spreadBps} bps</div>
         </div>
         <div>
-          <div className="text-[10px] text-[#6d7471]">Volume</div>
-          <div className="font-mono-num text-[#f5f7f6]">
+          <div className="text-[10px] text-[#71717a]">Volume</div>
+          <div className="font-mono-num text-white">
             {fmtScaled(activeMarket.volumeBase, 2)} {assetLabel(activeMarket.baseAsset)}
           </div>
         </div>
         <div className="hidden sm:block">
-          <div className="text-[10px] text-[#6d7471]">VolGuard Hook</div>
+          <div className="text-[10px] text-[#71717a]">VolGuard Hook</div>
           <div className="font-mono-num flex items-center gap-1.5">
-            <span className="text-[#ffffff]">{volRegime.regime}</span>
-            <span className="text-[#848b88]">
+            <span className="text-white">{volRegime.regime}</span>
+            <span className="text-[#8e8e96]">
               ({volRegime.takerFeeBps} / {volRegime.makerFeeBps} bps)
             </span>
           </div>
         </div>
       </div>
 
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`animate-pro-toast fixed top-14 right-4 z-50 rounded-md border px-3.5 py-2 text-xs font-medium shadow-2xl ${
-            toast.kind === "ok"
-              ? "border-[#ffffff]/50 bg-[#161616] text-[#ffffff]"
-              : "border-[#ef4444]/50 bg-[#1a0909] text-[#fca5a5]"
-          }`}
-        >
-          {toast.msg}
-        </div>
-      )}
-
-      {/* === 3. EDGE-TO-EDGE 1PX HAIRLINE-DIVIDED 3-COLUMN WORKSTATION === */}
-      <main className="grid flex-1 grid-cols-1 gap-[1px] bg-white/[0.08] lg:grid-cols-12">
-        {/* LEFT COLUMN (Chart + Bottom Account/Orders Panel) */}
-        <div className="flex flex-col gap-[1px] bg-white/[0.08] lg:col-span-7">
+      {/* === 3. EDGE-TO-EDGE 1PX HAIRLINE-DIVIDED 3-COLUMN WORKSTATION (LOCKED 100DVH ON DESKTOP) === */}
+      <main className="grid min-h-0 flex-1 grid-cols-1 gap-[1px] bg-white/[0.08] lg:grid-cols-12">
+        {/* LEFT COLUMN (Interactive Chart + Scrollable Bottom Blotter) */}
+        <div className="flex min-h-0 flex-col gap-[1px] bg-white/[0.08] lg:col-span-7">
           {/* Chart Container */}
-          <div className="flex flex-col bg-[#0b0b0b]">
-            <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-1.5 text-[11px]">
+          <div className="flex h-[340px] shrink-0 flex-col bg-[#0b0b0d] lg:h-[58%]">
+            <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-3 py-1.5 text-[11px]">
               <div className="flex items-center gap-3 font-medium">
                 <button
                   type="button"
                   onClick={() => setChartMode("candles")}
                   className={`inline-flex items-center gap-1.5 transition ${
-                    chartMode === "candles" ? "text-[#ffffff]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                    chartMode === "candles" ? "text-white" : "text-[#787880] hover:text-white"
                   }`}
                 >
                   <CandlestickChart className="h-3.5 w-3.5" /> Price
@@ -401,27 +461,29 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   type="button"
                   onClick={() => setChartMode("depth")}
                   className={`inline-flex items-center gap-1.5 transition ${
-                    chartMode === "depth" ? "text-[#ffffff]" : "text-[#848b88] hover:text-[#f5f7f6]"
+                    chartMode === "depth" ? "text-white" : "text-[#787880] hover:text-white"
                   }`}
                 >
                   <AreaChart className="h-3.5 w-3.5" /> Depth
                 </button>
               </div>
-              <span className="font-mono-num text-[10px] text-[#5d6360]">
-                {mode === "live" ? "ABCI vm/qeval · onyx-1" : "In-Browser CLOB Sim"}
+              <span className="font-mono-num text-[10px] text-[#71717a]">
+                {mode === "live" ? "ABCI vm/qeval · onyx-1" : "Instant Sandbox Engine"}
               </span>
             </div>
 
-            {chartMode === "candles" ? (
-              <PriceChart market={activeMarket} trades={trades} priceDecimals={priceDecimals} />
-            ) : (
-              <DepthChart orderbook={orderbook} priceDecimals={priceDecimals} />
-            )}
+            <div className="min-h-0 flex-1">
+              {chartMode === "candles" ? (
+                <PriceChart market={activeMarket} trades={trades} priceDecimals={priceDecimals} />
+              ) : (
+                <DepthChart orderbook={orderbook} priceDecimals={priceDecimals} />
+              )}
+            </div>
           </div>
 
-          {/* Bottom Tabbed Account Panel */}
-          <div className="flex flex-1 flex-col bg-[#0b0b0b]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3 text-[11px] font-medium">
+          {/* Bottom Tabbed Account Panel (Internal Scroll — Always Visible Above the Fold) */}
+          <div className="flex min-h-[220px] flex-1 flex-col bg-[#0b0b0d] lg:min-h-0">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3 text-[11px] font-medium">
               <div className="flex items-center gap-5">
                 {(
                   [
@@ -435,26 +497,28 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                     key={key}
                     type="button"
                     onClick={() => setBottomTab(key)}
-                    className={`border-b-2 py-2.5 transition ${
+                    className={`border-b-2 py-2 transition ${
                       bottomTab === key
-                        ? "border-[#ffffff] text-[#f5f7f6]"
-                        : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
+                        ? "border-white text-white"
+                        : "border-transparent text-[#787880] hover:text-white"
                     }`}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              <span className="font-mono-num hidden text-[10px] text-[#5d6360] sm:inline">{userState.address}</span>
+              <span className="font-mono-num hidden text-[10px] text-[#71717a] sm:inline">
+                {userState.address.slice(0, 14)}...{userState.address.slice(-6)}
+              </span>
             </div>
 
-            <div className="flex-1 overflow-x-auto p-3">
-              {bottomTab === "orders" && (
-                userState.openOrders.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[#6d7471]">No open orders</div>
+            <div className="min-h-0 flex-1 overflow-auto p-3">
+              {bottomTab === "orders" &&
+                (userState.openOrders.length === 0 ? (
+                  <div className="py-6 text-center text-xs text-[#71717a]">No open orders</div>
                 ) : (
                   <table className="w-full text-left text-[11px]">
-                    <thead className="text-[10px] text-[#6d7471]">
+                    <thead className="text-[10px] text-[#71717a]">
                       <tr>
                         <th className="pb-2">ID</th>
                         <th className="pb-2">Market</th>
@@ -468,21 +532,22 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                     <tbody className="divide-y divide-white/[0.04] font-mono-num">
                       {userState.openOrders.map((o) => (
                         <tr key={`${o.marketId}-${o.id}`} className="hover:bg-white/[0.03]">
-                          <td className="py-1.5 text-[#848b88]">#{o.id}</td>
-                          <td className="font-sans font-medium text-[#f5f7f6]">{o.marketId}</td>
+                          <td className="py-1.5 text-[#8e8e96]">#{o.id}</td>
+                          <td className="font-sans font-medium text-white">{o.marketId}</td>
                           <td className={o.side === 0 ? "text-[#22c55e]" : "text-[#ef4444]"}>
                             {o.side === 0 ? "Buy" : "Sell"}
                           </td>
-                          <td className="text-[#f5f7f6]">{fmtScaled(o.price, o.marketId === "kBTC-kUSD" ? 2 : 4)}</td>
-                          <td className="text-[#d5dad7]">
+                          <td className="text-white">{fmtScaled(o.price, o.marketId === "kBTC-kUSD" ? 2 : 4)}</td>
+                          <td className="text-[#d4d4d8]">
                             {fmtScaled(o.remaining, 3)} / {fmtScaled(o.origQty, 3)}
                           </td>
-                          <td className="text-[#6d7471]">#{o.height}</td>
+                          <td className="text-[#71717a]">#{o.height}</td>
                           <td className="text-right">
                             <button
+                              type="button"
                               onClick={() => handleCancel(o.marketId, o.id)}
                               disabled={busy}
-                              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] text-[#ef4444] hover:bg-[#ef4444]/15"
+                              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] text-[#ef4444] transition hover:bg-[#ef4444]/15"
                             >
                               <Trash2 className="h-3 w-3" /> Cancel
                             </button>
@@ -491,12 +556,11 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                       ))}
                     </tbody>
                   </table>
-                )
-              )}
+                ))}
 
               {bottomTab === "balances" && (
                 <table className="w-full text-left text-[11px]">
-                  <thead className="text-[10px] text-[#6d7471]">
+                  <thead className="text-[10px] text-[#71717a]">
                     <tr>
                       <th className="pb-2">Asset</th>
                       <th className="pb-2">Available</th>
@@ -507,15 +571,17 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   <tbody className="divide-y divide-white/[0.04] font-mono-num">
                     {["ugnot", "kUSD", "kBTC"].map((a) => {
                       const bal = userState.balances[a] || { available: 0, locked: 0 };
+                      const dec = a === "kUSD" ? 2 : 4;
                       return (
                         <tr key={a} className="hover:bg-white/[0.03]">
-                          <td className="py-2 font-sans font-semibold text-[#f5f7f6]">{assetLabel(a)}</td>
-                          <td className="text-[#22c55e]">{fmtScaled(bal.available, 3)}</td>
-                          <td className="text-[#848b88]">{fmtScaled(bal.locked, 3)}</td>
+                          <td className="py-2 font-sans font-semibold text-white">{assetLabel(a)}</td>
+                          <td className="text-[#22c55e]">{fmtScaled(bal.available, dec)}</td>
+                          <td className="text-[#8e8e96]">{fmtScaled(bal.locked, dec)}</td>
                           <td className="text-right">
                             <button
+                              type="button"
                               onClick={() => setVaultOpen(true)}
-                              className="font-sans text-[11px] font-medium text-[#ffffff] hover:underline"
+                              className="font-sans text-[11px] font-medium text-white hover:underline"
                             >
                               Deposit / Withdraw
                             </button>
@@ -529,7 +595,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
               {bottomTab === "fills" && (
                 <table className="w-full text-left text-[11px]">
-                  <thead className="text-[10px] text-[#6d7471]">
+                  <thead className="text-[10px] text-[#71717a]">
                     <tr>
                       <th className="pb-2">Trade #</th>
                       <th className="pb-2">Side</th>
@@ -542,14 +608,14 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   <tbody className="divide-y divide-white/[0.04] font-mono-num">
                     {trades.map((tr) => (
                       <tr key={tr.tradeId} className="hover:bg-white/[0.03]">
-                        <td className="py-1.5 text-[#848b88]">#{tr.tradeId}</td>
+                        <td className="py-1.5 text-[#8e8e96]">#{tr.tradeId}</td>
                         <td className={tr.takerSide === 0 ? "text-[#22c55e]" : "text-[#ef4444]"}>
                           {tr.takerSide === 0 ? "Buy" : "Sell"}
                         </td>
-                        <td className="text-[#f5f7f6]">{fmtScaled(tr.price, priceDecimals)}</td>
-                        <td className="text-[#d5dad7]">{fmtScaled(tr.baseQty, 3)}</td>
-                        <td className="text-[#848b88]">{fmtScaled(tr.quoteQty, 2)}</td>
-                        <td className="text-right text-[#6d7471]">#{tr.height}</td>
+                        <td className="text-white">{fmtScaled(tr.price, priceDecimals)}</td>
+                        <td className="text-[#d4d4d8]">{fmtScaled(tr.baseQty, 3)}</td>
+                        <td className="text-[#8e8e96]">{fmtScaled(tr.quoteQty, 2)}</td>
+                        <td className="text-right text-[#71717a]">#{tr.height}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -558,23 +624,23 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
               {bottomTab === "hook" && (
                 <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                  <div className="rounded border border-white/[0.07] bg-[#080a09] p-3">
-                    <div className="text-[10px] text-[#6d7471]">Active Regime</div>
-                    <div className="font-mono-num mt-1 font-semibold text-[#ffffff]">{volRegime.regime}</div>
+                  <div className="rounded-md border border-white/[0.07] bg-[#09090b] p-3">
+                    <div className="text-[10px] text-[#71717a]">Active Regime</div>
+                    <div className="font-mono-num mt-1 font-semibold text-white">{volRegime.regime}</div>
                   </div>
-                  <div className="rounded border border-white/[0.07] bg-[#080a09] p-3">
-                    <div className="text-[10px] text-[#6d7471]">EWMA Volatility</div>
-                    <div className="font-mono-num mt-1 font-semibold text-[#f5f7f6]">{volRegime.ewmaVolBps} bps</div>
+                  <div className="rounded-md border border-white/[0.07] bg-[#09090b] p-3">
+                    <div className="text-[10px] text-[#71717a]">EWMA Volatility</div>
+                    <div className="font-mono-num mt-1 font-semibold text-white">{volRegime.ewmaVolBps} bps</div>
                   </div>
-                  <div className="rounded border border-white/[0.07] bg-[#080a09] p-3">
-                    <div className="text-[10px] text-[#6d7471]">Taker / Maker Fee</div>
+                  <div className="rounded-md border border-white/[0.07] bg-[#09090b] p-3">
+                    <div className="text-[10px] text-[#71717a]">Taker / Maker Fee</div>
                     <div className="font-mono-num mt-1 font-semibold text-[#22c55e]">
                       {volRegime.takerFeeBps} / {volRegime.makerFeeBps} bps
                     </div>
                   </div>
-                  <div className="rounded border border-white/[0.07] bg-[#080a09] p-3">
-                    <div className="text-[10px] text-[#6d7471]">Circuit Breaker</div>
-                    <div className="font-mono-num mt-1 font-semibold text-[#d4d4d4]">
+                  <div className="rounded-md border border-white/[0.07] bg-[#09090b] p-3">
+                    <div className="text-[10px] text-[#71717a]">Circuit Breaker</div>
+                    <div className="font-mono-num mt-1 font-semibold text-[#d4d4d8]">
                       ±{volRegime.circuitBreakerBps / 100}% ({volRegime.ordersBlocked} blocked)
                     </div>
                   </div>
@@ -585,7 +651,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
 
         {/* MIDDLE COLUMN (Order Book / Trades) */}
-        <div className="lg:col-span-2">
+        <div className="min-h-[420px] lg:col-span-2 lg:min-h-0">
           <OrderbookPanel
             market={activeMarket}
             orderbook={orderbook}
@@ -595,8 +661,8 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           />
         </div>
 
-        {/* RIGHT COLUMN (Order Entry Ticket + Account Equity) */}
-        <div className="lg:col-span-3">
+        {/* RIGHT COLUMN (Order Entry Ticket + Anchored Vault Equity) */}
+        <div className="min-h-[480px] lg:col-span-3 lg:min-h-0">
           <OrderTicket
             market={activeMarket}
             userState={userState}
@@ -604,7 +670,14 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             selectedPrice={selectedPrice}
             priceDecimals={priceDecimals}
             busy={busy}
-            onOpenVault={() => setVaultOpen(true)}
+            mode={mode}
+            adenaConnected={adenaConnected}
+            onConnectAdena={handleConnectAdena}
+            onSwitchToSim={switchToSandbox}
+            onOpenVault={() => {
+              setMarketMenuOpen(false);
+              setVaultOpen(true);
+            }}
             onPlaceLimit={handlePlaceLimit}
             onPlaceMarket={handlePlaceMarket}
             onPlaceGrid={handlePlaceGrid}
@@ -612,15 +685,45 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
       </main>
 
-      {/* === 4. HYPERLIQUID-STYLE 24PX BOTTOM STATUS BAR === */}
-      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#080a09] px-3 font-mono-num text-[10px] text-[#6d7471]">
+      {/* Non-Overlapping Bottom-Right Toast with Dismiss + 1-Click Sandbox Fallback */}
+      {toast && (
+        <div
+          className={`animate-pro-toast fixed right-4 bottom-9 z-50 flex max-w-md items-center gap-3 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-2xl ${
+            toast.kind === "ok"
+              ? "border-white/25 bg-[#151519] text-white"
+              : "border-[#ef4444]/45 bg-[#1a0b0c] text-[#fca5a5]"
+          }`}
+        >
+          <span className="leading-snug">{toast.msg}</span>
+          {toast.offerSandbox && mode !== "sim" && (
+            <button
+              type="button"
+              onClick={switchToSandbox}
+              className="shrink-0 rounded bg-white px-2 py-1 text-[10px] font-semibold text-[#08080a] transition hover:bg-[#e4e4e7]"
+            >
+              Use Sandbox
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setToast(null)}
+            className="shrink-0 rounded p-0.5 text-white/60 transition hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* === 4. COMPACT 26PX BOTTOM STATUS BAR === */}
+      <footer className="flex h-6 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#09090b] px-3 font-mono-num text-[10px] text-[#71717a]">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5 text-[#22c55e]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
-            {mode === "live" ? "Online · onyx-1" : "Sim Mode"}
+            {mode === "live" ? "Online · onyx-1" : "Sandbox Mode"}
           </span>
           <span className="hidden items-center gap-1 sm:inline-flex">
-            <ShieldCheck className="h-3 w-3 text-[#ffffff]" /> VolGuard {volRegime.regime}
+            <ShieldCheck className="h-3 w-3 text-white" /> VolGuard {volRegime.regime}
           </span>
         </div>
         <div className="flex items-center gap-4">
@@ -629,7 +732,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             href={`https://onyx.testnets.gno.land/r/${namespace}/dex`}
             target="_blank"
             rel="noreferrer"
-            className="hover:text-[#ffffff]"
+            className="hover:text-white"
           >
             onyx.testnets.gno.land
           </a>
@@ -640,6 +743,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         open={vaultOpen}
         onClose={() => setVaultOpen(false)}
         userState={userState}
+        mode={mode}
         busy={busy}
         onFaucet={handleFaucet}
         onDeposit={handleDeposit}

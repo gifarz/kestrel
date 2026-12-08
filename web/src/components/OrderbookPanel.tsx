@@ -10,13 +10,13 @@ interface OrderbookPanelProps {
 }
 
 /**
- * Hyperliquid-style middle column: Order Book / Trades tabbed panel
- * with right-aligned cumulative depth bars and tight institutional row density.
+ * Institutional middle column: Order Book / Trades tabbed panel
+ * with right-aligned cumulative depth bars and internal scroll for 100dvh locking.
  */
 export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSelectPrice }: OrderbookPanelProps) {
   const [tab, setTab] = useState<"book" | "trades">("book");
 
-  const asksAsc = orderbook.asks.slice(0, 10);
+  const asksAsc = orderbook.asks.slice(0, 11);
   let askCum = 0;
   const asksWithCum = asksAsc.map((l) => {
     askCum += l.qty;
@@ -25,7 +25,7 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
   const asksDisplay = [...asksWithCum].reverse();
 
   let bidCum = 0;
-  const bidsDisplay = orderbook.bids.slice(0, 10).map((l) => {
+  const bidsDisplay = orderbook.bids.slice(0, 11).map((l) => {
     bidCum += l.qty;
     return { ...l, cum: bidCum };
   });
@@ -34,14 +34,14 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
   const spreadAbs = orderbook.bestAsk > 0 && orderbook.bestBid > 0 ? orderbook.bestAsk - orderbook.bestBid : 0;
 
   return (
-    <div className="flex h-full flex-col bg-[#0b0b0b]">
-      {/* Hyperliquid Order Book / Trades Tab Header */}
-      <div className="grid grid-cols-2 border-b border-white/[0.08] text-xs font-medium">
+    <div className="flex h-full min-h-0 flex-col bg-[#0b0b0d]">
+      {/* Order Book / Trades Tab Header */}
+      <div className="grid shrink-0 grid-cols-2 border-b border-white/[0.08] text-xs font-medium">
         <button
           type="button"
           onClick={() => setTab("book")}
           className={`border-b-2 py-2.5 transition ${
-            tab === "book" ? "border-[#ffffff] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
+            tab === "book" ? "border-white text-white" : "border-transparent text-[#787880] hover:text-white"
           }`}
         >
           Order Book
@@ -50,7 +50,7 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
           type="button"
           onClick={() => setTab("trades")}
           className={`border-b-2 py-2.5 transition ${
-            tab === "trades" ? "border-[#ffffff] text-[#f5f7f6]" : "border-transparent text-[#848b88] hover:text-[#f5f7f6]"
+            tab === "trades" ? "border-white text-white" : "border-transparent text-[#787880] hover:text-white"
           }`}
         >
           Trades
@@ -58,26 +58,27 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
       </div>
 
       {tab === "book" ? (
-        <div className="flex flex-1 flex-col p-2.5">
-          <div className="grid grid-cols-3 pb-1.5 text-[10px] font-medium text-[#6d7471]">
+        <div className="flex min-h-0 flex-1 flex-col p-2.5">
+          <div className="grid shrink-0 grid-cols-3 pb-1.5 text-[10px] font-medium text-[#71717a]">
             <span>Price ({assetLabel(market.quoteAsset)})</span>
             <span className="text-right">Size ({assetLabel(market.baseAsset)})</span>
             <span className="text-right">Total</span>
           </div>
 
           {/* Asks */}
-          <div className="space-y-[2px]">
+          <div className="flex min-h-0 flex-1 flex-col justify-end space-y-[2px] overflow-y-auto">
             {asksDisplay.length === 0 ? (
-              <div className="py-6 text-center text-[11px] text-[#5d6360]">No resting asks</div>
+              <div className="py-6 text-center text-[11px] text-[#64646c]">No resting asks</div>
             ) : (
               asksDisplay.map((lvl) => {
-                const pct = Math.min(78, Math.round((lvl.cum / maxCum) * 78));
+                const pct = Math.min(82, Math.round((lvl.cum / maxCum) * 82));
                 return (
                   <button
                     key={lvl.price}
                     type="button"
                     onClick={() => onSelectPrice(lvl.price)}
-                    className="relative grid w-full grid-cols-3 items-center px-1 py-[3px] text-left text-[11px] transition hover:bg-white/[0.05]"
+                    title="Click to populate limit price"
+                    className="relative grid w-full grid-cols-3 items-center rounded-sm px-1.5 py-[3px] text-left text-[11px] transition hover:bg-white/[0.06]"
                   >
                     <span
                       className="pointer-events-none absolute inset-y-0 right-0 bg-[#ef4444]/16 transition-all duration-200"
@@ -86,34 +87,35 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
                     <span className="font-mono-num relative text-[#ef4444]">
                       {fmtScaled(lvl.price, priceDecimals)}
                     </span>
-                    <span className="font-mono-num relative text-right text-[#e5e9e7]">{fmtScaled(lvl.qty, 3)}</span>
-                    <span className="font-mono-num relative text-right text-[#848b88]">{fmtScaled(lvl.cum, 2)}</span>
+                    <span className="font-mono-num relative text-right text-[#e4e4e7]">{fmtScaled(lvl.qty, 3)}</span>
+                    <span className="font-mono-num relative text-right text-[#8e8e96]">{fmtScaled(lvl.cum, 2)}</span>
                   </button>
                 );
               })
             )}
           </div>
 
-          {/* Hyperliquid Center Spread Bar */}
-          <div className="my-2 flex items-center justify-between border-y border-white/[0.07] bg-[#111514] px-2 py-1.5 font-mono-num text-[11px]">
-            <span className="text-[#848b88]">Spread</span>
-            <span className="font-semibold text-[#f5f7f6]">{fmtScaled(spreadAbs, priceDecimals)}</span>
-            <span className="text-[#ffffff]">{(orderbook.spreadBps / 100).toFixed(2)}%</span>
+          {/* Center Spread Strip */}
+          <div className="my-2 flex shrink-0 items-center justify-between rounded border border-white/[0.08] bg-[#131317] px-2.5 py-1.5 font-mono-num text-[11px]">
+            <span className="text-[#8e8e96]">Spread</span>
+            <span className="font-semibold text-white">{fmtScaled(spreadAbs, priceDecimals)}</span>
+            <span className="text-[#d4d4d8]">{(orderbook.spreadBps / 100).toFixed(2)}%</span>
           </div>
 
           {/* Bids */}
-          <div className="space-y-[2px]">
+          <div className="min-h-0 flex-1 space-y-[2px] overflow-y-auto">
             {bidsDisplay.length === 0 ? (
-              <div className="py-6 text-center text-[11px] text-[#5d6360]">No resting bids</div>
+              <div className="py-6 text-center text-[11px] text-[#64646c]">No resting bids</div>
             ) : (
               bidsDisplay.map((lvl) => {
-                const pct = Math.min(78, Math.round((lvl.cum / maxCum) * 78));
+                const pct = Math.min(82, Math.round((lvl.cum / maxCum) * 82));
                 return (
                   <button
                     key={lvl.price}
                     type="button"
                     onClick={() => onSelectPrice(lvl.price)}
-                    className="relative grid w-full grid-cols-3 items-center px-1 py-[3px] text-left text-[11px] transition hover:bg-white/[0.05]"
+                    title="Click to populate limit price"
+                    className="relative grid w-full grid-cols-3 items-center rounded-sm px-1.5 py-[3px] text-left text-[11px] transition hover:bg-white/[0.06]"
                   >
                     <span
                       className="pointer-events-none absolute inset-y-0 right-0 bg-[#22c55e]/16 transition-all duration-200"
@@ -122,8 +124,8 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
                     <span className="font-mono-num relative text-[#22c55e]">
                       {fmtScaled(lvl.price, priceDecimals)}
                     </span>
-                    <span className="font-mono-num relative text-right text-[#e5e9e7]">{fmtScaled(lvl.qty, 3)}</span>
-                    <span className="font-mono-num relative text-right text-[#848b88]">{fmtScaled(lvl.cum, 2)}</span>
+                    <span className="font-mono-num relative text-right text-[#e4e4e7]">{fmtScaled(lvl.qty, 3)}</span>
+                    <span className="font-mono-num relative text-right text-[#8e8e96]">{fmtScaled(lvl.cum, 2)}</span>
                   </button>
                 );
               })
@@ -132,26 +134,26 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
         </div>
       ) : (
         /* Live Trades Tape */
-        <div className="flex flex-1 flex-col p-2.5">
-          <div className="grid grid-cols-3 pb-1.5 text-[10px] font-medium text-[#6d7471]">
+        <div className="flex min-h-0 flex-1 flex-col p-2.5">
+          <div className="grid shrink-0 grid-cols-3 pb-1.5 text-[10px] font-medium text-[#71717a]">
             <span>Price ({assetLabel(market.quoteAsset)})</span>
             <span className="text-right">Size</span>
             <span className="text-right">Block</span>
           </div>
-          <div className="flex-1 space-y-[2px] overflow-y-auto">
+          <div className="min-h-0 flex-1 space-y-[2px] overflow-y-auto">
             {trades.length === 0 ? (
-              <div className="py-8 text-center text-[11px] text-[#5d6360]">No fills yet</div>
+              <div className="py-8 text-center text-[11px] text-[#64646c]">No fills yet</div>
             ) : (
               trades.map((tr) => (
                 <div
                   key={tr.tradeId}
-                  className="grid grid-cols-3 items-center px-1 py-[3px] font-mono-num text-[11px] hover:bg-white/[0.04]"
+                  className="grid grid-cols-3 items-center rounded-sm px-1.5 py-[3px] font-mono-num text-[11px] hover:bg-white/[0.04]"
                 >
                   <span className={tr.takerSide === 0 ? "text-[#22c55e]" : "text-[#ef4444]"}>
                     {fmtScaled(tr.price, priceDecimals)}
                   </span>
-                  <span className="text-right text-[#e5e9e7]">{fmtScaled(tr.baseQty, 3)}</span>
-                  <span className="text-right text-[#6d7471]">#{tr.height}</span>
+                  <span className="text-right text-[#e4e4e7]">{fmtScaled(tr.baseQty, 3)}</span>
+                  <span className="text-right text-[#71717a]">#{tr.height}</span>
                 </div>
               ))
             )}

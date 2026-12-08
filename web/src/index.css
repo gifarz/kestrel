@@ -1,22 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --bg-obsidian: #080808;
+  --bg-obsidian: #08080a;
   --bg-pure-black: #000000;
   --bg-light: #ffffff;
-  --bg-light-subtle: #f5f5f5;
-  --surface-card: #101010;
-  --surface-elevated: #171717;
-  --surface-track: #222222;
+  --bg-light-subtle: #f6f6f7;
+  --surface-card: #0e0e11;
+  --surface-elevated: #151519;
+  --surface-track: #202026;
   --text-primary: #fafafa;
-  --text-muted: #9a9a9a;
-  --text-dim: #666666;
+  --text-muted: #9898a0;
+  --text-dim: #64646c;
   --accent-white: #ffffff;
-  --accent-white-hover: #e5e5e5;
+  --accent-white-hover: #e4e4e7;
   --bid-green: #22c55e;
   --ask-red: #ef4444;
-  --border-hairline: rgba(255, 255, 255, 0.1);
-  --border-strong: rgba(255, 255, 255, 0.22);
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.2);
   --ease-pro: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -33,6 +33,22 @@
     font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     font-variant-numeric: tabular-nums;
   }
+
+  /* Subtle institutional thin scrollbars for internal terminal panes */
+  ::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.28);
+  }
 }
 
 /* --- Monochrome Institutional Surfaces (Gno.land B&W Aesthetic) --- */
@@ -41,7 +57,7 @@
   position: relative;
   border-radius: 18px;
   background: var(--surface-card);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85);
 }
 
@@ -51,35 +67,35 @@
   background: var(--surface-card);
   border: 1px solid var(--border-hairline);
   transition:
-    transform 260ms var(--ease-pro),
+    transform 240ms var(--ease-pro),
     border-color 220ms var(--ease-pro),
-    box-shadow 260ms var(--ease-pro);
+    box-shadow 240ms var(--ease-pro);
 }
 
 .pro-card:hover {
-  border-color: rgba(255, 255, 255, 0.26);
+  border-color: rgba(255, 255, 255, 0.24);
 }
 
 .pro-card-lift:hover {
   transform: translateY(-2px);
-  box-shadow: 0 18px 40px -24px rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 40px -24px rgba(255, 255, 255, 0.14);
 }
 
 .pro-card-light {
   position: relative;
   border-radius: 18px;
-  background: #f6f6f6;
+  background: #f6f6f7;
   border: 1px solid rgba(0, 0, 0, 0.08);
   transition:
-    transform 260ms var(--ease-pro),
+    transform 240ms var(--ease-pro),
     border-color 220ms var(--ease-pro),
-    box-shadow 260ms var(--ease-pro);
+    box-shadow 240ms var(--ease-pro);
 }
 
 .pro-card-light:hover {
   border-color: rgba(0, 0, 0, 0.22);
   transform: translateY(-2px);
-  box-shadow: 0 16px 36px -22px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 16px 36px -22px rgba(0, 0, 0, 0.16);
 }
 
 /* --- High-Contrast Monochrome Pill Buttons --- */
@@ -89,18 +105,18 @@
   overflow: hidden;
   border-radius: 9999px;
   background-color: #ffffff;
-  color: #080808;
+  color: #08080a;
   font-weight: 600;
   transition:
-    background-color 200ms var(--ease-pro),
-    transform 180ms var(--ease-pro),
-    box-shadow 220ms var(--ease-pro);
+    background-color 180ms var(--ease-pro),
+    transform 160ms var(--ease-pro),
+    box-shadow 200ms var(--ease-pro);
 }
 
 .pro-btn-white:hover:not(:disabled) {
-  background-color: #e6e6e6;
+  background-color: #e4e4e7;
   transform: translateY(-1px);
-  box-shadow: 0 10px 28px -10px rgba(255, 255, 255, 0.4);
+  box-shadow: 0 10px 28px -10px rgba(255, 255, 255, 0.38);
 }
 
 .pro-btn-white:active:not(:disabled) {
@@ -111,33 +127,33 @@
   position: relative;
   overflow: hidden;
   border-radius: 9999px;
-  background-color: #080808;
+  background-color: #09090b;
   color: #ffffff;
   font-weight: 600;
   transition:
-    background-color 200ms var(--ease-pro),
-    transform 180ms var(--ease-pro);
+    background-color 180ms var(--ease-pro),
+    transform 160ms var(--ease-pro);
 }
 
 .pro-btn-black:hover:not(:disabled) {
-  background-color: #1f1f1f;
+  background-color: #27272a;
   transform: translateY(-1px);
 }
 
 .pro-btn-outline {
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   color: var(--text-primary);
   transition:
-    border-color 200ms var(--ease-pro),
-    background-color 200ms var(--ease-pro),
-    transform 180ms var(--ease-pro);
+    border-color 180ms var(--ease-pro),
+    background-color 180ms var(--ease-pro),
+    transform 160ms var(--ease-pro);
 }
 
 .pro-btn-outline:hover:not(:disabled) {
-  border-color: rgba(255, 255, 255, 0.45);
-  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .pro-btn-outline:active:not(:disabled) {
@@ -149,7 +165,7 @@
 @keyframes proFadeDown {
   from {
     opacity: 0;
-    transform: translateY(-12px);
+    transform: translateY(-10px);
   }
   to {
     opacity: 1;
@@ -160,7 +176,7 @@
 @keyframes proRise {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -182,7 +198,7 @@
 @keyframes proSlideToast {
   from {
     opacity: 0;
-    transform: translateY(-8px) scale(0.98);
+    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
@@ -191,21 +207,21 @@
 }
 
 .animate-pro-nav {
-  animation: proFadeDown 480ms var(--ease-pro) both;
+  animation: proFadeDown 420ms var(--ease-pro) both;
 }
 
 .animate-pro-rise {
-  animation: proRise 620ms var(--ease-pro) both;
+  animation: proRise 520ms var(--ease-pro) both;
 }
 
 .animate-pro-stroke {
   stroke-dasharray: 720;
   stroke-dashoffset: 0;
-  animation: proDrawStroke 900ms var(--ease-pro) both;
+  animation: proDrawStroke 850ms var(--ease-pro) both;
 }
 
 .animate-pro-toast {
-  animation: proSlideToast 280ms var(--ease-pro) both;
+  animation: proSlideToast 240ms var(--ease-pro) both;
 }
 
 .delay-75 {

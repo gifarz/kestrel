@@ -20,7 +20,7 @@ import { RevealSection } from "./RevealSection";
 import { TaglineReveal } from "./TaglineReveal";
 import { DEFAULT_LIVE_CONFIG, KestrelLiveClient } from "../lib/gnoClient";
 import { KestrelSimEngine } from "../lib/simEngine";
-import { fmtScaled, type MarketInfo, type TradeFill, type VolHookRegime } from "../lib/types";
+import { fmtScaled, type MarketInfo, type OrderbookData, type TradeFill, type VolHookRegime } from "../lib/types";
 
 interface LandingPageProps {
   onLaunchTerminal: (marketId?: string) => void;
@@ -28,12 +28,12 @@ interface LandingPageProps {
 
 const FAQ_ITEMS = [
   {
-    q: "How does Kestrel match orders completely on chain?",
-    a: "Kestrel runs an O(log N) Central Limit Order Book directly in GnoVM using native AVL trees. Bids and asks settle in strict price time FIFO priority with GTC, IOC, FOK, PostOnly, and self trade prevention.",
+    q: "How does Kestrel match orders completely on-chain?",
+    a: "Kestrel runs an O(log N) Central Limit Order Book directly in GnoVM using native AVL trees. Bids and asks settle in strict price-time FIFO priority with GTC, IOC, FOK, Post-Only, and self-trade prevention.",
   },
   {
-    q: "How do VolGuard cross realm Go Hooks protect liquidity providers?",
-    a: "External realms implement Kestrel's typed Go MarketHook interface over cross(cur). VolGuard tracks EWMA realized volatility after every fill, scaling taker fees from 5 bps to 35 bps during volatility spikes while paying up to -5 bps maker rebates and blocking orders outside a 25% band.",
+    q: "How do VolGuard cross-realm Go Hooks protect liquidity providers?",
+    a: "External realms implement Kestrel's typed Go MarketHook interface over cross(cur). VolGuard tracks EWMA realized volatility after every fill, scaling taker fees from 5 bps to 35 bps during volatility spikes while paying up to -5 bps maker rebates and blocking orders outside a ±25% band.",
   },
   {
     q: "How are native GNOT and GRC20 vault deposits secured?",
@@ -41,11 +41,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "Can I test the terminal immediately without Adena Wallet?",
-    a: "Yes. The terminal streams real live onyx-1 orderbooks, fills, TWAP, and VolGuard telemetry immediately without a wallet. You can toggle Sim Mode inside the terminal for instant simulated execution, or connect Adena to sign live onyx-1 transactions.",
+    a: "Yes. The terminal streams real live onyx-1 orderbooks, fills, TWAP, and VolGuard telemetry immediately without a wallet. Click Sandbox Mode inside the terminal for instant local execution with funded balances, or connect Adena to sign live onyx-1 transactions.",
   },
   {
     q: "How do AI market makers connect via MCP?",
-    a: "Kestrel includes a Model Context Protocol server querying live onyx-1 ABCI vm/qeval endpoints. AI agents can read L2 imbalance, inspect VolGuard regimes, and compute inventory skewed single transaction grid quotes.",
+    a: "Kestrel includes a Model Context Protocol server querying live onyx-1 ABCI vm/qeval endpoints. AI agents can read L2 imbalance, inspect VolGuard regimes, and compute inventory-skewed single-transaction grid quotes.",
   },
   {
     q: "Where can I inspect the live smart contracts on onyx-1?",
@@ -57,8 +57,7 @@ const ONYX_BASE = `https://onyx.testnets.gno.land/r/${DEFAULT_LIVE_CONFIG.namesp
 const ONYX_PKG_BASE = `https://onyx.testnets.gno.land/p/${DEFAULT_LIVE_CONFIG.namespace}`;
 
 /**
- * Traders Hub inspired rising dot-matrix / ASCII pixel-bar horizon silhouette
- * rendered in crisp monochrome white on black.
+ * Rising dot-matrix / pixel-bar horizon silhouette in crisp monochrome white on black.
  */
 function DotMatrixHorizon() {
   const cols = 48;
@@ -66,18 +65,16 @@ function DotMatrixHorizon() {
   const cells: Array<{ x: number; y: number; opacity: number; h: number }> = [];
 
   for (let c = 0; c < cols; c++) {
-    const nx = (c - cols / 2) / (cols / 2); // -1 .. 1
-    // Smooth mountain / orderbook depth curve peak in the center
+    const nx = (c - cols / 2) / (cols / 2);
     const ridge = Math.exp(-nx * nx * 2.4) * rows;
     const wave = Math.sin(c * 0.65) * 0.9 + Math.cos(c * 0.28) * 0.6;
     const maxRow = Math.max(1, Math.min(rows, Math.round(ridge + wave)));
     for (let r = 0; r < maxRow; r++) {
-      const yFromBottom = r;
       const distFromEdge = maxRow - r;
       const op = Math.min(0.82, 0.14 + (distFromEdge / rows) * 0.68);
       cells.push({
         x: c * 24 + 8,
-        y: (rows - 1 - yFromBottom) * 14 + 6,
+        y: (rows - 1 - r) * 14 + 6,
         opacity: Number(op.toFixed(2)),
         h: (c + r) % 3 === 0 ? 7 : 4,
       });
@@ -87,11 +84,10 @@ function DotMatrixHorizon() {
   return (
     <svg
       viewBox={`0 0 ${cols * 24} ${rows * 14 + 12}`}
-      className="h-[150px] w-full sm:h-[210px]"
+      className="h-[150px] w-full sm:h-[200px]"
       preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
     >
-      {/* Subtle vertical architectural ticks like Traders Hub hero */}
       {[120, 260, 420, 740, 900, 1040].map((x) => (
         <line
           key={x}
@@ -99,7 +95,7 @@ function DotMatrixHorizon() {
           y1={0}
           x2={x}
           y2={rows * 14}
-          stroke="rgba(255,255,255,0.12)"
+          stroke="rgba(255,255,255,0.1)"
           strokeWidth="1"
           strokeDasharray="2 4"
         />
@@ -131,6 +127,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   const [liveSynced, setLiveSynced] = useState(false);
 
   const [markets, setMarkets] = useState<MarketInfo[]>(() => sim.getMarkets());
+  const [orderbook, setOrderbook] = useState<OrderbookData>(() => sim.getOrderbook("GNOT-kUSD", 5));
   const [trades, setTrades] = useState<TradeFill[]>(() => sim.getTrades("GNOT-kUSD", 16));
   const [volRegime, setVolRegime] = useState<VolHookRegime>(() => sim.getVolRegime("GNOT-kUSD"));
 
@@ -138,13 +135,15 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
     let active = true;
     (async () => {
       try {
-        const [mkts, tr, vol] = await Promise.all([
+        const [mkts, ob, tr, vol] = await Promise.all([
           liveClient.getMarkets(),
+          liveClient.getOrderbook(previewMarketId, 5),
           liveClient.getTrades(previewMarketId, 16),
           liveClient.getVolRegime(previewMarketId),
         ]);
         if (!active) return;
         if (mkts.length > 0) setMarkets(mkts);
+        setOrderbook(ob);
         setTrades(tr);
         setVolRegime(vol);
         setLiveSynced(true);
@@ -173,92 +172,119 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
     tierTab === "regimes"
       ? [
           {
-            badge: "PHASE 01",
-            title: "CALM REGIME",
+            badge: "REGIME 01",
+            title: "Calm Regime",
+            headlineMetric: "5 bps",
+            headlineSub: "Taker Fee · -2 bps Maker Rebate",
+            meterPct: 20,
+            meterLabel: "EWMA Vol < 50 bps",
             highlight: false,
-            rows: [
-              { label: "EWMA Volatility", value: "< 50 bps", pct: 25 },
-              { label: "Taker Fee", value: "5 bps", pct: 20 },
-              { label: "Maker Rebate", value: "-2 bps", pct: 40 },
-              { label: "Circuit Breaker", value: "±25% Band", pct: 85 },
-              { label: "Matching Engine", value: "O(log N) AVL", pct: 100 },
+            specs: [
+              { label: "EWMA Volatility", value: "< 50 bps" },
+              { label: "Taker Fee", value: "5 bps" },
+              { label: "Maker Rebate", value: "-2 bps" },
+              { label: "Circuit Breaker", value: "±25% Band" },
+              { label: "Matching Engine", value: "O(log N) AVL" },
             ],
           },
           {
-            badge: "PHASE 02",
-            title: "ACTIVE REGIME",
+            badge: "REGIME 02",
+            title: "Active Regime",
+            headlineMetric: "15 bps",
+            headlineSub: "Taker Fee · 0 bps Maker Fee",
+            meterPct: 55,
+            meterLabel: "EWMA Vol 50–149 bps",
             highlight: true,
-            rows: [
-              { label: "EWMA Volatility", value: "50 – 149 bps", pct: 60 },
-              { label: "Taker Fee", value: "15 bps", pct: 50 },
-              { label: "Maker Fee", value: "0 bps", pct: 65 },
-              { label: "Circuit Breaker", value: "±25% Band", pct: 85 },
-              { label: "TWAP Oracle", value: "Block Weighted", pct: 100 },
+            specs: [
+              { label: "EWMA Volatility", value: "50–149 bps" },
+              { label: "Taker Fee", value: "15 bps" },
+              { label: "Maker Fee", value: "0 bps" },
+              { label: "Circuit Breaker", value: "±25% Band" },
+              { label: "TWAP Oracle", value: "Block-Weighted" },
             ],
           },
           {
-            badge: "PHASE 03",
-            title: "VOLATILE REGIME",
+            badge: "REGIME 03",
+            title: "Volatile Regime",
+            headlineMetric: "35 bps",
+            headlineSub: "Taker Fee · -5 bps Maker Rebate",
+            meterPct: 95,
+            meterLabel: "EWMA Vol >= 150 bps",
             highlight: false,
-            rows: [
-              { label: "EWMA Volatility", value: ">= 150 bps", pct: 95 },
-              { label: "Taker Fee", value: "35 bps", pct: 90 },
-              { label: "Maker Rebate", value: "-5 bps", pct: 100 },
-              { label: "LVR Protection", value: "Active", pct: 100 },
-              { label: "Solvency Check", value: "Zero Dust", pct: 100 },
+            specs: [
+              { label: "EWMA Volatility", value: ">= 150 bps" },
+              { label: "Taker Fee", value: "35 bps" },
+              { label: "Maker Rebate", value: "-5 bps" },
+              { label: "LVR Protection", value: "Active Surge" },
+              { label: "Solvency Proof", value: "Zero-Dust" },
             ],
           },
         ]
       : [
           {
             badge: "MODE 01",
-            title: "LIMIT & POSTONLY",
+            title: "Limit & Post-Only",
+            headlineMetric: "FIFO",
+            headlineSub: "Strict price-time queue priority",
+            meterPct: null as number | null,
+            meterLabel: "",
             highlight: false,
-            rows: [
-              { label: "Queue Priority", value: "Strict FIFO", pct: 100 },
-              { label: "Spread Crossing", value: "PostOnly Guard", pct: 85 },
-              { label: "Self Trade Guard", value: "Auto Cancel", pct: 100 },
-              { label: "Tick Precision", value: "6 Decimals", pct: 90 },
-              { label: "Maker Rebate", value: "Up to -5 bps", pct: 80 },
+            specs: [
+              { label: "Queue Priority", value: "Strict FIFO" },
+              { label: "Spread Crossing", value: "Post-Only Guard" },
+              { label: "Self-Trade Guard", value: "Auto-Cancel" },
+              { label: "Tick Precision", value: "6 Decimals" },
+              { label: "Maker Rebate", value: "Up to -5 bps" },
             ],
           },
           {
             badge: "MODE 02",
-            title: "ATOMIC 1 TX GRID",
+            title: "Atomic 1-TX Grid",
+            headlineMetric: "2–20",
+            headlineSub: "Symmetric bid/ask levels in 1 tx",
+            meterPct: null as number | null,
+            meterLabel: "",
             highlight: true,
-            rows: [
-              { label: "Grid Levels", value: "2 to 20 Levels", pct: 100 },
-              { label: "Transactions", value: "1 Atomic TX", pct: 100 },
-              { label: "Order Placement", value: "Symmetric", pct: 90 },
-              { label: "Execution Type", value: "PostOnly Bids/Asks", pct: 95 },
-              { label: "Gas Efficiency", value: "Single Call", pct: 100 },
+            specs: [
+              { label: "Grid Levels", value: "2 to 20 Levels" },
+              { label: "Settlement", value: "1 Atomic TX" },
+              { label: "Distribution", value: "Symmetric" },
+              { label: "Order Type", value: "Post-Only" },
+              { label: "Gas Efficiency", value: "Single Call" },
             ],
           },
           {
             badge: "MODE 03",
-            title: "IOC & FOK SWEEP",
+            title: "IOC & FOK Sweep",
+            headlineMetric: "0 Dust",
+            headlineSub: "Instant remainder unlock on fill",
+            meterPct: null as number | null,
+            meterLabel: "",
             highlight: false,
-            rows: [
-              { label: "IOC Behavior", value: "Fill & Discard", pct: 85 },
-              { label: "FOK Behavior", value: "All or Nothing", pct: 100 },
-              { label: "Partial Refunds", value: "Instant Unlock", pct: 100 },
-              { label: "Escrow Safety", value: "Zero Stuck Dust", pct: 100 },
-              { label: "Hook Validation", value: "Pre Match", pct: 95 },
+            specs: [
+              { label: "IOC Behavior", value: "Fill & Cancel Rest" },
+              { label: "FOK Behavior", value: "All or Nothing" },
+              { label: "Partial Refunds", value: "Instant Unlock" },
+              { label: "Escrow Safety", value: "Zero Stuck Dust" },
+              { label: "Hook Validation", value: "Pre-Match" },
             ],
           },
         ];
 
   const deployedContracts = [
-    { name: "r/kestrel/dex", kind: "Realm", block: "#1700913", desc: "Multi market CLOB, vault escrow, atomic grids, gnoweb SVG", url: `${ONYX_BASE}/dex` },
+    { name: "r/kestrel/dex", kind: "Realm", block: "#1700913", desc: "Multi-market CLOB, vault escrow, atomic grids, gnoweb SVG", url: `${ONYX_BASE}/dex` },
     { name: "r/kestrel/volhook", kind: "Realm", block: "#1700758", desc: "EWMA volatility dynamic fees & ±25% circuit breaker", url: `${ONYX_BASE}/volhook` },
     { name: "r/kestrel/tokens", kind: "Realm", block: "#1700756", desc: "kUSD & kBTC canonical GRC20 faucet realm", url: `${ONYX_BASE}/tokens` },
     { name: "p/kestrel/orderbook", kind: "Package", block: "#1700755", desc: "O(log N) AVL book engine & p/nt/svg depth renderer", url: `${ONYX_PKG_BASE}/orderbook` },
-    { name: "p/kestrel/hook", kind: "Package", block: "#1700747", desc: "Typed cross realm Go MarketHook interface", url: `${ONYX_PKG_BASE}/hook` },
-    { name: "p/kestrel/tickmath", kind: "Package", block: "#1700746", desc: "Pure integer fixed point tick & fee arithmetic", url: `${ONYX_PKG_BASE}/tickmath` },
+    { name: "p/kestrel/hook", kind: "Package", block: "#1700747", desc: "Typed cross-realm Go MarketHook interface", url: `${ONYX_PKG_BASE}/hook` },
+    { name: "p/kestrel/tickmath", kind: "Package", block: "#1700746", desc: "Pure integer fixed-point tick & fee arithmetic", url: `${ONYX_PKG_BASE}/tickmath` },
   ];
 
+  const topAsks = [...orderbook.asks.slice(0, 3)].reverse();
+  const topBids = orderbook.bids.slice(0, 3);
+
   return (
-    <div id="home" className="relative min-h-screen bg-[#080808] text-[#FAFAFA]">
+    <div id="home" className="relative min-h-screen bg-[#08080a] text-[#fafafa]">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-black"
@@ -268,19 +294,17 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
       <TradingBackdrop />
 
-      {/* === TRADERS HUB FLOATING PILL NAVBAR === */}
-      <header className="animate-pro-nav sticky top-0 z-30 border-b border-white/[0.06] bg-[#080808]/80 px-4 py-3.5 backdrop-blur-xl">
+      {/* === FLOATING PILL NAVBAR (STICKY ACROSS FULL PAGE) === */}
+      <header className="animate-pro-nav sticky top-0 z-40 border-b border-white/[0.06] bg-[#08080a]/85 px-4 py-3.5 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4">
-          {/* Dual-line Gno-style Brand Lockup */}
           <a href="#home" className="flex items-center gap-2.5">
             <KestrelLogo size={32} variant="dark" />
             <div className="leading-tight">
               <div className="text-sm font-semibold tracking-tight text-white">kestrel</div>
-              <div className="font-mono-num text-[10px] tracking-wide text-[#7A7A7A]">gno.land/r/kestrel</div>
+              <div className="font-mono-num text-[10px] tracking-wide text-[#787880]">gno.land/r/kestrel</div>
             </div>
           </a>
 
-          {/* Centered Floating Pill Navigation (Traders Hub motif) */}
           <nav
             aria-label="Primary"
             className="hidden items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] p-1 md:flex"
@@ -291,8 +315,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 href={item.href}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition duration-200 ${
                   item.active
-                    ? "bg-white text-[#080808] font-semibold"
-                    : "text-[#A0A0A0] hover:bg-white/[0.06] hover:text-white"
+                    ? "bg-white font-semibold text-[#08080a]"
+                    : "text-[#9898a0] hover:bg-white/[0.06] hover:text-white"
                 }`}
               >
                 {item.label}
@@ -300,13 +324,12 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
             ))}
           </nav>
 
-          {/* Right Utility + High-Contrast White Pill CTA */}
           <div className="flex items-center gap-3">
             <a
               href={`${ONYX_BASE}/dex`}
               target="_blank"
               rel="noreferrer"
-              className="hidden items-center gap-1 text-xs font-medium text-[#A0A0A0] transition hover:text-white lg:inline-flex"
+              className="hidden items-center gap-1 text-xs font-medium text-[#9898a0] transition hover:text-white lg:inline-flex"
             >
               onyx-1 Explorer <ChevronRight className="h-3.5 w-3.5" />
             </a>
@@ -328,9 +351,9 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </div>
       </header>
 
-      {/* Mobile Full-Height Drawer */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 flex flex-col justify-between bg-[#080808]/98 p-6 backdrop-blur-xl md:hidden">
+        <div className="fixed inset-0 z-50 flex flex-col justify-between bg-[#08080a]/98 p-6 backdrop-blur-xl md:hidden">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <KestrelLogo size={28} variant="dark" />
@@ -349,7 +372,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setMobileOpen(false)}
-                className="text-2xl font-medium text-white hover:text-[#A0A0A0]"
+                className="text-2xl font-medium text-white hover:text-[#9898a0]"
               >
                 {item.label}
               </a>
@@ -368,27 +391,25 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
       )}
 
       <main id="main-content" className="relative z-10">
-        {/* === 1. TRADERS HUB HERO (BLACK CANVAS + DOT-MATRIX HORIZON + STEPPED WHITE CUTOUT) === */}
-        <section className="relative overflow-hidden pt-16 sm:pt-24">
+        {/* === 1. TRADERS HUB HERO (CLEAN 1440x900 FRAMING + DOT-MATRIX HORIZON) === */}
+        <section className="relative overflow-hidden border-b border-white/[0.08] pt-16 sm:pt-24">
           <div className="mx-auto max-w-[1240px] px-4">
-            <div className="mx-auto max-w-[720px] text-center">
-              {/* Traders Hub Eyebrow Pill */}
-              <div className="animate-pro-rise mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium text-[#D4D4D4]">
+            <div className="mx-auto max-w-[740px] text-center">
+              <div className="animate-pro-rise mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium text-[#d4d4d8]">
                 <BarChart2 className="h-3.5 w-3.5 text-white" />
-                <span>{liveSynced ? "Live on Gno.land onyx-1" : "On Chain CLOB · Gno.land"}</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                <span>{liveSynced ? "Live on Gno.land onyx-1" : "On-Chain CLOB · Gno.land"}</span>
+                <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
               </div>
 
               <h1 className="animate-pro-rise delay-75 text-4xl font-semibold tracking-tight leading-[1.06] text-white sm:text-6xl [text-wrap:balance]">
-                Your Gateway to Deterministic On Chain Markets
+                Your Gateway to Deterministic On-Chain Markets
               </h1>
 
-              <p className="animate-pro-rise delay-150 mx-auto mt-5 max-w-[560px] text-sm leading-relaxed text-[#9A9A9A] sm:text-base [text-wrap:pretty]">
+              <p className="animate-pro-rise delay-150 mx-auto mt-5 max-w-[560px] text-sm leading-relaxed text-[#9898a0] sm:text-base [text-wrap:pretty]">
                 Trade GNOT, kBTC, and GRC20 pairs on GnoVM AVL orderbooks with strict FIFO matching, programmable
-                VolGuard Go Hooks, and zero dust vaults.
+                VolGuard Go Hooks, and zero-dust vaults.
               </p>
 
-              {/* Dual Monochrome Pill CTAs */}
               <div className="animate-pro-rise delay-220 mt-8 flex flex-wrap items-center justify-center gap-3">
                 <button
                   onClick={() => onLaunchTerminal()}
@@ -412,72 +433,64 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     <button
                       key={m.id}
                       onClick={() => onLaunchTerminal(m.id)}
-                      className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1.5 text-[#D4D4D4] transition hover:border-white/30 hover:text-white"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1.5 text-[#d4d4d8] transition hover:border-white/30 hover:text-white"
                     >
                       <span className="font-semibold text-white">{m.id}</span>
-                      <span className="font-mono-num text-[#9A9A9A]">${fmtScaled(m.lastPrice, dec)}</span>
-                      <span className="font-mono-num text-[10px] text-white/60">TWAP ${fmtScaled(m.twap, dec)}</span>
+                      <span className="font-mono-num text-[#a1a1aa]">${fmtScaled(m.lastPrice, dec)}</span>
+                      <span className="font-mono-num text-[10px] text-white/55">TWAP ${fmtScaled(m.twap, dec)}</span>
                     </button>
                   );
                 })}
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1.5 text-[#A0A0A0]">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1.5 text-[#a1a1aa]">
                   <ShieldCheck className="h-3.5 w-3.5 text-white" />
                   <span>VolGuard {volRegime.takerFeeBps} bps</span>
                 </div>
               </div>
             </div>
 
-            {/* Traders Hub Rising Dot-Matrix Horizon Silhouette */}
-            <div className="relative mt-10 sm:mt-14">
+            <div className="relative mt-12 sm:mt-16">
               <DotMatrixHorizon />
             </div>
           </div>
-
-          {/* Signature Traders Hub Stepped White Architectural Cutout Transition */}
-          <div className="relative z-10 -mt-6 flex items-end justify-end">
-            <div className="h-7 w-[58%] rounded-tl-[24px] bg-white sm:h-9 sm:w-[46%]" />
-          </div>
         </section>
 
-        {/* === 2. LIGHT WHITE SECTION: BUILT FOR GNOVM. VERIFIED ON CHAIN. (TRADERS HUB 3-COLUMN BENTO) === */}
-        <section id="overview" className="bg-white py-20 text-[#080808] sm:py-24">
+        {/* === 2. LIGHT WHITE SECTION: BUILT FOR GNOVM. VERIFIED ON-CHAIN. === */}
+        <section id="overview" className="bg-white py-20 text-[#09090b] sm:py-24">
           <div className="mx-auto max-w-[1240px] px-4">
             <RevealSection>
               <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
                 <div className="max-w-[540px]">
                   <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-black/10 bg-black/[0.04] px-3 py-1 text-[11px] font-medium tracking-wide text-[#404040] uppercase">
-                    On Chain Infrastructure
+                    On-Chain Infrastructure
                   </div>
-                  <h2 className="text-3xl font-semibold tracking-tight leading-tight text-[#080808] sm:text-5xl [text-wrap:balance]">
-                    Built for GnoVM. Verified On Chain.
+                  <h2 className="text-3xl font-semibold tracking-tight leading-tight text-[#09090b] sm:text-5xl [text-wrap:balance]">
+                    Built for GnoVM. Verified On-Chain.
                   </h2>
                 </div>
-                <p className="max-w-[380px] text-sm leading-relaxed text-[#525252] [text-wrap:pretty]">
+                <p className="max-w-[380px] text-sm leading-relaxed text-[#52525b] [text-wrap:pretty]">
                   Every orderbook tick, maker rebate, and solvency invariant executes transparently in pure Go realms
-                  with zero off chain sequencers.
+                  with zero off-chain sequencers.
                 </p>
               </div>
             </RevealSection>
 
-            {/* Traders Hub 3-Column Light Bento Cards */}
             <div className="mt-12 grid gap-5 lg:grid-cols-3">
-              {/* Card 1 */}
               <RevealSection>
                 <div className="pro-card-light flex h-full flex-col justify-between p-7">
                   <div>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#080808] text-white">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#09090b] text-white">
                       <Layers className="h-4 w-4" />
                     </div>
-                    <h3 className="mt-5 text-xl font-semibold tracking-tight text-[#080808]">
+                    <h3 className="mt-5 text-xl font-semibold tracking-tight text-[#09090b]">
                       Deterministic AVL CLOB
                     </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#525252]">
-                      O(log N) price level matching with strict FIFO time priority, PostOnly guards, IOC/FOK sweeps, and
-                      atomic 1 transaction grid placement.
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#52525b]">
+                      O(log N) price-level matching with strict FIFO time priority, Post-Only guards, IOC/FOK sweeps,
+                      and atomic 1-transaction grid placement.
                     </p>
                   </div>
                   <div className="mt-7 flex items-center justify-between border-t border-black/[0.08] pt-5">
-                    <span className="font-mono-num text-xs font-medium text-[#525252]">10 / 10 GnoVM Tests</span>
+                    <span className="font-mono-num text-xs font-medium text-[#52525b]">10 / 10 GnoVM Tests</span>
                     <button
                       onClick={() => onLaunchTerminal()}
                       className="pro-btn-black inline-flex items-center gap-1.5 px-4 py-2 text-xs"
@@ -488,26 +501,25 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 </div>
               </RevealSection>
 
-              {/* Card 2 */}
               <RevealSection>
                 <div className="pro-card-light flex h-full flex-col justify-between p-7">
                   <div>
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#080808] text-white">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#09090b] text-white">
                       <ShieldCheck className="h-4 w-4" />
                     </div>
-                    <h3 className="mt-5 text-xl font-semibold tracking-tight text-[#080808]">
+                    <h3 className="mt-5 text-xl font-semibold tracking-tight text-[#09090b]">
                       VolGuard Go Hooks
                     </h3>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#525252]">
-                      Typed cross realm Go interfaces dynamically scale taker fees from 5 to 35 bps during volatility
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#52525b]">
+                      Typed cross-realm Go interfaces dynamically scale taker fees from 5 to 35 bps during volatility
                       spikes while rewarding passive makers up to -5 bps.
                     </p>
                   </div>
                   <div className="mt-7 flex items-center justify-between border-t border-black/[0.08] pt-5">
-                    <span className="font-mono-num text-xs font-medium text-[#525252]">±25% Circuit Breaker</span>
+                    <span className="font-mono-num text-xs font-medium text-[#52525b]">±25% Circuit Breaker</span>
                     <a
                       href="#regimes"
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#080808] hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#09090b] hover:underline"
                     >
                       View Regimes <ArrowUpRight className="h-3.5 w-3.5" />
                     </a>
@@ -515,21 +527,20 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 </div>
               </RevealSection>
 
-              {/* Card 3: Oversized Metric Highlight Card (Traders Hub 10,000+ motif) */}
               <RevealSection>
-                <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-[18px] bg-[#080808] p-7 text-white">
+                <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-[18px] bg-[#09090b] p-7 text-white">
                   <div className="relative z-10">
-                    <div className="text-[11px] font-medium tracking-[0.16em] text-[#9A9A9A] uppercase">
-                      Zero Dust Solvency
+                    <div className="text-[11px] font-medium tracking-[0.16em] text-[#9898a0] uppercase">
+                      Zero-Dust Solvency
                     </div>
                     <div className="font-mono-num mt-3 text-5xl font-semibold tracking-tight text-white">100%</div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#A0A0A0]">
-                      On chain verified vault accounting across 6 live onyx-1 packages &amp; realms with native gnoweb SVG
-                      depth rendering.
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#a1a1aa]">
+                      On-chain verified vault accounting across 6 live onyx-1 packages &amp; realms with native gnoweb
+                      SVG depth rendering.
                     </p>
                   </div>
                   <div className="relative z-10 mt-7 flex items-center justify-between border-t border-white/[0.12] pt-5">
-                    <span className="font-mono-num text-xs text-[#A0A0A0]">6 Live Realms</span>
+                    <span className="font-mono-num text-xs text-[#a1a1aa]">6 Live Realms</span>
                     <button
                       onClick={() => onLaunchTerminal()}
                       className="pro-btn-white inline-flex items-center gap-1.5 px-4 py-2 text-xs"
@@ -543,17 +554,17 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
           </div>
         </section>
 
-        {/* === 3. DARK SECTION: LIVE TERMINAL PREVIEW + TAGLINE REVEAL + FEE REGIMES === */}
-        <section id="markets" className="bg-[#080808] py-20 text-white sm:py-28">
+        {/* === 3. DARK SECTION: LIVE TERMINAL PREVIEW + TAGLINE REVEAL + INSTITUTIONAL SPEC CARDS === */}
+        <section id="markets" className="bg-[#08080a] py-20 text-white sm:py-28">
           <div className="mx-auto max-w-[1240px] px-4">
             <RevealSection>
               <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-[11px] font-medium tracking-wide text-[#A0A0A0] uppercase">
+                  <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-[11px] font-medium tracking-wide text-[#a1a1aa] uppercase">
                     Live Workstation Preview
                   </div>
                   <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                    Real Time onyx-1 Market Feed
+                    Real-Time onyx-1 Market Feed
                   </h2>
                 </div>
                 <div className="flex items-center gap-2">
@@ -563,8 +574,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                       onClick={() => setPreviewMarketId(id)}
                       className={`rounded-full px-4 py-1.5 text-xs font-medium transition ${
                         previewMarketId === id
-                          ? "bg-white text-[#080808] font-semibold"
-                          : "border border-white/[0.12] bg-white/[0.04] text-[#A0A0A0] hover:text-white"
+                          ? "bg-white font-semibold text-[#08080a]"
+                          : "border border-white/[0.12] bg-white/[0.04] text-[#9898a0] hover:text-white"
                       }`}
                     >
                       {id}
@@ -574,10 +585,10 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
               </div>
             </RevealSection>
 
-            {/* Embedded Monochrome Trading Shell */}
+            {/* Embedded Interactive Monochrome Trading Preview */}
             <RevealSection>
               <div className="pro-shell overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0C0C0C] px-5 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] bg-[#0d0d10] px-5 py-3">
                   <div className="flex items-center gap-3">
                     <KestrelLogo size={22} variant="dark" />
                     <span className="font-mono-num text-xs font-semibold text-white">{activeMarket?.id}</span>
@@ -587,15 +598,15 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                   </div>
                   <div className="flex flex-wrap items-center gap-5 font-mono-num text-xs">
                     <div>
-                      <span className="text-[#737373]">Mark </span>
+                      <span className="text-[#71717a]">Mark </span>
                       <span className="font-semibold text-white">${fmtScaled(activeMarket?.lastPrice || 0, priceDec)}</span>
                     </div>
                     <div>
-                      <span className="text-[#737373]">TWAP </span>
-                      <span className="text-[#D4D4D4]">${fmtScaled(activeMarket?.twap || 0, priceDec)}</span>
+                      <span className="text-[#71717a]">TWAP </span>
+                      <span className="text-[#d4d4d8]">${fmtScaled(activeMarket?.twap || 0, priceDec)}</span>
                     </div>
                     <div>
-                      <span className="text-[#737373]">VolGuard </span>
+                      <span className="text-[#71717a]">VolGuard </span>
                       <span className="text-white">{volRegime.takerFeeBps} bps</span>
                     </div>
                     <button
@@ -607,33 +618,68 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                   </div>
                 </div>
 
-                <div className="grid lg:grid-cols-[1fr_280px]">
-                  <div className="h-[340px] border-b border-white/[0.08] lg:border-r lg:border-b-0">
+                <div className="grid lg:grid-cols-[1fr_290px]">
+                  <div className="h-[360px] border-b border-white/[0.08] lg:border-r lg:border-b-0">
                     {activeMarket && (
                       <PriceChart market={activeMarket} trades={trades} priceDecimals={priceDec} />
                     )}
                   </div>
-                  <div className="flex flex-col justify-between bg-[#0B0B0B] p-4">
-                    <div>
-                      <div className="mb-3 flex items-center justify-between text-[11px] font-medium text-[#737373]">
-                        <span>Recent On Chain Fills</span>
-                        <span className="font-mono-num">{trades.length} fills</span>
-                      </div>
-                      <div className="space-y-1.5 font-mono-num text-xs">
-                        {trades.slice(0, 7).map((t) => (
-                          <div key={t.tradeId} className="flex items-center justify-between py-0.5">
-                            <span className={t.takerSide === 0 ? "text-[#22C55E]" : "text-[#EF4444]"}>
-                              ${fmtScaled(t.price, priceDec)}
-                            </span>
-                            <span className="text-[#D4D4D4]">{fmtScaled(t.baseQty, 2)}</span>
-                            <span className="text-[10px] text-[#737373]">#{t.height}</span>
+
+                  {/* Balanced Right Preview: Live L2 Top-of-Book Ladder + Recent Fills */}
+                  <div className="flex flex-col justify-between bg-[#0b0b0d] p-4">
+                    <div className="space-y-4">
+                      {/* Compact Live Orderbook Snapshot */}
+                      <div>
+                        <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-[#71717a]">
+                          <span>Live L2 Order Book</span>
+                          <span className="font-mono-num text-[10px] text-[#a1a1aa]">
+                            Spread {orderbook.spreadBps} bps
+                          </span>
+                        </div>
+                        <div className="space-y-1 font-mono-num text-[11px]">
+                          {topAsks.map((lvl) => (
+                            <div key={`ask-${lvl.price}`} className="flex items-center justify-between py-0.5">
+                              <span className="text-[#ef4444]">${fmtScaled(lvl.price, priceDec)}</span>
+                              <span className="text-[#a1a1aa]">{fmtScaled(lvl.qty, 2)}</span>
+                            </div>
+                          ))}
+                          <div className="my-1.5 border-y border-white/[0.07] py-1 text-center text-[10px] text-[#d4d4d8]">
+                            Mid ${fmtScaled(orderbook.midPrice, priceDec)}
                           </div>
-                        ))}
+                          {topBids.map((lvl) => (
+                            <div key={`bid-${lvl.price}`} className="flex items-center justify-between py-0.5">
+                              <span className="text-[#22c55e]">${fmtScaled(lvl.price, priceDec)}</span>
+                              <span className="text-[#a1a1aa]">{fmtScaled(lvl.qty, 2)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Recent On-Chain Fills */}
+                      <div className="border-t border-white/[0.07] pt-3">
+                        <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-[#71717a]">
+                          <span>Recent Fills</span>
+                          <span className="font-mono-num text-[10px]">
+                            {trades.length} {trades.length === 1 ? "fill" : "fills"}
+                          </span>
+                        </div>
+                        <div className="space-y-1 font-mono-num text-[11px]">
+                          {trades.slice(0, 3).map((t) => (
+                            <div key={t.tradeId} className="flex items-center justify-between py-0.5">
+                              <span className={t.takerSide === 0 ? "text-[#22c55e]" : "text-[#ef4444]"}>
+                                ${fmtScaled(t.price, priceDec)}
+                              </span>
+                              <span className="text-[#d4d4d8]">{fmtScaled(t.baseQty, 2)}</span>
+                              <span className="text-[10px] text-[#71717a]">#{t.height}</span>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     </div>
+
                     <button
                       onClick={() => onLaunchTerminal(activeMarket?.id)}
-                      className="pro-btn-outline mt-4 flex w-full items-center justify-center gap-1.5 py-2.5 text-xs font-semibold"
+                      className="pro-btn-outline mt-4 flex w-full items-center justify-center gap-1.5 py-2 text-xs font-semibold"
                     >
                       <Terminal className="h-3.5 w-3.5" /> Trade {activeMarket?.id}
                     </button>
@@ -642,14 +688,14 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
               </div>
             </RevealSection>
 
-            {/* Mandatory Word-by-Word Scroll Tagline Reveal */}
-            <TaglineReveal text="Every tick, fill, and Go Hook executes deterministically on GnoVM and settles transparently on chain." />
+            {/* Word-by-Word Scroll Tagline Reveal */}
+            <TaglineReveal text="Every tick, fill, and Go Hook executes deterministically on GnoVM and settles transparently on-chain." />
 
-            {/* Fee Regimes & Execution Modes */}
+            {/* Fee Regimes & Execution Modes (Clean Institutional Spec Cards — Zero Fake Bars) */}
             <div id="regimes" className="pt-4">
               <RevealSection>
                 <div className="flex flex-col items-center text-center">
-                  <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#A0A0A0] uppercase">
+                  <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#a1a1aa] uppercase">
                     Programmable VolGuard Engine
                   </div>
                   <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -659,7 +705,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     <button
                       onClick={() => setTierTab("regimes")}
                       className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                        tierTab === "regimes" ? "bg-white text-black" : "text-[#9A9A9A] hover:text-white"
+                        tierTab === "regimes" ? "bg-white text-[#08080a]" : "text-[#9898a0] hover:text-white"
                       }`}
                     >
                       VolGuard Regimes
@@ -667,7 +713,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     <button
                       onClick={() => setTierTab("orders")}
                       className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                        tierTab === "orders" ? "bg-white text-black" : "text-[#9A9A9A] hover:text-white"
+                        tierTab === "orders" ? "bg-white text-[#08080a]" : "text-[#9898a0] hover:text-white"
                       }`}
                     >
                       Order Execution
@@ -681,41 +727,56 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                   <RevealSection key={card.title}>
                     <div
                       className={`pro-card pro-card-lift flex h-full flex-col justify-between p-6 ${
-                        card.highlight ? "border-white/35 bg-[#141414]" : ""
+                        card.highlight ? "border-white/30 bg-[#131317]" : ""
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between">
-                          <span className="font-mono-num text-[11px] font-medium tracking-widest text-[#8A8A8A]">
+                          <span className="font-mono-num text-[11px] font-medium tracking-widest text-[#8e8e96]">
                             {card.badge}
                           </span>
                           {card.highlight && (
-                            <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-black">
+                            <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#08080a]">
                               DEFAULT
                             </span>
                           )}
                         </div>
-                        <h3 className="mt-3 text-xl font-semibold tracking-tight text-white">{card.title}</h3>
-                        <div className="mt-6 space-y-4">
-                          {card.rows.map((r) => (
-                            <div key={r.label}>
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-[#9A9A9A]">{r.label}</span>
-                                <span className="font-mono-num font-medium text-white">{r.value}</span>
-                              </div>
-                              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                                <div
-                                  className="h-full rounded-full bg-white transition-all duration-500"
-                                  style={{ width: `${r.pct}%` }}
-                                />
-                              </div>
+
+                        <h3 className="mt-3 text-lg font-semibold tracking-tight text-white">{card.title}</h3>
+                        <div className="mt-2 flex items-baseline gap-2.5">
+                          <span className="font-mono-num text-3xl font-semibold tracking-tight text-white">
+                            {card.headlineMetric}
+                          </span>
+                          <span className="text-xs text-[#8e8e96]">{card.headlineSub}</span>
+                        </div>
+
+                        {/* Real Numeric Volatility Meter (only on numeric VolGuard cards) */}
+                        {card.meterPct !== null && (
+                          <div className="mt-4 rounded-lg border border-white/[0.07] bg-[#0a0a0c] p-2.5">
+                            <div className="mb-1.5 flex items-center justify-between font-mono-num text-[10px]">
+                              <span className="text-[#8e8e96]">Volatility Band</span>
+                              <span className="text-white">{card.meterLabel}</span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                              <div className="h-full rounded-full bg-white" style={{ width: `${card.meterPct}%` }} />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Clean Architectural Key-Value Spec Table */}
+                        <div className="mt-5 divide-y divide-white/[0.06] border-t border-white/[0.06] text-xs">
+                          {card.specs.map((s) => (
+                            <div key={s.label} className="flex items-center justify-between py-2.5">
+                              <span className="text-[#8e8e96]">{s.label}</span>
+                              <span className="font-mono-num font-medium text-white">{s.value}</span>
                             </div>
                           ))}
                         </div>
                       </div>
+
                       <button
                         onClick={() => onLaunchTerminal()}
-                        className={`mt-7 w-full py-2.5 text-xs ${
+                        className={`mt-6 w-full py-2.5 text-xs ${
                           card.highlight ? "pro-btn-white" : "pro-btn-outline font-semibold"
                         }`}
                       >
@@ -726,9 +787,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 ))}
               </div>
 
-              {/* Monochrome Ecosystem Strip (Traders Hub payment-bar motif) */}
               <div className="mt-16 border-t border-white/[0.08] pt-10">
-                <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-xs font-semibold tracking-[0.18em] text-[#737373] uppercase">
+                <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-xs font-semibold tracking-[0.18em] text-[#71717a] uppercase">
                   <span>GnoVM v1.8.1</span>
                   <span>AVL CLOB</span>
                   <span>GRC20 Canonical</span>
@@ -742,30 +802,30 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </section>
 
         {/* === 4. LIGHT WHITE SECTION: TRANSPARENCY & LIVE ONYX-1 CONTRACTS === */}
-        <section id="architecture" className="bg-white py-20 text-[#080808] sm:py-24">
+        <section id="architecture" className="bg-white py-20 text-[#09090b] sm:py-24">
           <div className="mx-auto max-w-[1240px] px-4">
             <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
               <RevealSection>
                 <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-black/10 bg-black/[0.04] px-3 py-1 text-[11px] font-medium tracking-wide text-[#404040] uppercase">
-                  Live On Chain Verification
+                  Live On-Chain Verification
                 </div>
-                <h2 className="text-3xl font-semibold tracking-tight leading-tight text-[#080808] sm:text-4xl [text-wrap:balance]">
+                <h2 className="text-3xl font-semibold tracking-tight leading-tight text-[#09090b] sm:text-4xl [text-wrap:balance]">
                   Full Realm Transparency on Gno.land onyx-1
                 </h2>
-                <p className="mt-4 text-sm leading-relaxed text-[#525252] [text-wrap:pretty]">
+                <p className="mt-4 text-sm leading-relaxed text-[#52525b] [text-wrap:pretty]">
                   Every package and realm is deployed directly on the onyx-1 testnet with readable Go source code,
-                  canonical GRC20 verification, and real time gnoweb SVG depth charts.
+                  canonical GRC20 verification, and real-time gnoweb SVG depth charts.
                 </p>
 
-                <ul className="mt-6 space-y-3 text-sm text-[#171717]">
+                <ul className="mt-6 space-y-3 text-sm text-[#18181b]">
                   {[
-                    "Phantom payment safe DepositGNOT via IsUserCall & OriginSend",
+                    "Phantom-payment-safe DepositGNOT via IsUserCall & OriginSend",
                     "Strict grc20.IsCanonicalTeller enforcement for external tokens",
-                    "CheckSolvency() invariant proving zero dust vault coverage",
-                    "Typed cross realm Go Hooks with zero ABI serialization overhead",
+                    "CheckSolvency() invariant proving zero-dust vault coverage",
+                    "Typed cross-realm Go Hooks with zero ABI serialization overhead",
                   ].map((item) => (
                     <li key={item} className="flex items-start gap-2.5">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#080808] text-white">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#09090b] text-white">
                         <Check className="h-3 w-3" />
                       </span>
                       <span>{item}</span>
@@ -784,7 +844,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                   </a>
                   <button
                     onClick={() => onLaunchTerminal()}
-                    className="rounded-full border border-black/15 px-5 py-2.5 text-xs font-semibold text-[#080808] transition hover:border-black"
+                    className="rounded-full border border-black/15 px-5 py-2.5 text-xs font-semibold text-[#09090b] transition hover:border-black"
                   >
                     Open Terminal
                   </button>
@@ -802,16 +862,16 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="rounded-full bg-[#080808] px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                          <span className="rounded-full bg-[#09090b] px-2.5 py-0.5 text-[10px] font-semibold text-white">
                             {c.kind}
                           </span>
-                          <span className="font-mono-num text-[11px] text-[#737373]">{c.block}</span>
+                          <span className="font-mono-num text-[11px] text-[#71717a]">{c.block}</span>
                         </div>
-                        <div className="font-mono-num mt-3 flex items-center justify-between text-sm font-semibold text-[#080808]">
+                        <div className="font-mono-num mt-3 flex items-center justify-between text-sm font-semibold text-[#09090b]">
                           <span>{c.name}</span>
-                          <ArrowUpRight className="h-4 w-4 text-[#737373] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#080808]" />
+                          <ArrowUpRight className="h-4 w-4 text-[#71717a] transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#09090b]" />
                         </div>
-                        <p className="mt-2 text-xs leading-relaxed text-[#525252]">{c.desc}</p>
+                        <p className="mt-2 text-xs leading-relaxed text-[#52525b]">{c.desc}</p>
                       </div>
                     </a>
                   </RevealSection>
@@ -821,12 +881,12 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
           </div>
         </section>
 
-        {/* === 5. DARK SECTION: FAQ + FINAL CTA + MINIMALIST GNO FOOTER === */}
-        <section id="faq" className="bg-[#080808] py-20 text-white sm:py-24">
+        {/* === 5. DARK SECTION: FAQ + FINAL CTA === */}
+        <section id="faq" className="bg-[#08080a] py-20 text-white sm:py-24">
           <div className="mx-auto max-w-[920px] px-4">
             <RevealSection>
               <div className="text-center">
-                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#A0A0A0] uppercase">
+                <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#a1a1aa] uppercase">
                   Questions &amp; Answers
                 </div>
                 <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
@@ -835,7 +895,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
               </div>
             </RevealSection>
 
-            <div className="mt-10 divide-y divide-white/[0.08] rounded-2xl border border-white/[0.1] bg-[#0D0D0D]">
+            <div className="mt-10 divide-y divide-white/[0.08] rounded-2xl border border-white/[0.1] bg-[#0e0e11]">
               {FAQ_ITEMS.map((item, idx) => {
                 const isOpen = openFaq === idx;
                 return (
@@ -847,28 +907,27 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     >
                       <span>{item.q}</span>
                       <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-[#8A8A8A] transition-transform duration-200 ${
+                        className={`h-4 w-4 shrink-0 text-[#8e8e96] transition-transform duration-200 ${
                           isOpen ? "rotate-180 text-white" : ""
                         }`}
                       />
                     </button>
-                    {isOpen && <p className="mt-3 text-xs leading-relaxed text-[#9A9A9A]">{item.a}</p>}
+                    {isOpen && <p className="mt-3 text-xs leading-relaxed text-[#9898a0]">{item.a}</p>}
                   </div>
                 );
               })}
             </div>
 
-            {/* Final High-Contrast CTA Banner */}
             <RevealSection>
-              <div className="mt-16 rounded-2xl border border-white/[0.12] bg-[#101010] p-8 text-center sm:p-12">
+              <div className="mt-16 rounded-2xl border border-white/[0.12] bg-[#0e0e11] p-8 text-center sm:p-12">
                 <div className="mx-auto mb-5 flex justify-center">
                   <KestrelLogo size={44} variant="dark" />
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-4xl">
                   Ready to trade on Gno.land?
                 </h2>
-                <p className="mx-auto mt-3 max-w-[480px] text-sm text-[#9A9A9A]">
-                  Launch the live Hyperliquid-grade CLOB terminal connected directly to onyx-1 with instant Sim Mode or
+                <p className="mx-auto mt-3 max-w-[480px] text-sm text-[#9898a0]">
+                  Launch the live CLOB trading workstation connected directly to onyx-1 with instant Sandbox Mode or
                   Adena Wallet signing.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -893,22 +952,27 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </section>
       </main>
 
-      {/* Minimalist Monochrome Footer */}
-      <footer className="border-t border-white/[0.08] bg-[#050505] py-10 text-xs text-[#737373]">
+      {/* Minimalist Monochrome Footer (z-10 so it always renders cleanly above TradingBackdrop) */}
+      <footer className="relative z-10 border-t border-white/[0.08] bg-[#050507] py-10 text-xs text-[#71717a]">
         <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-4 px-4 sm:flex-row">
           <div className="flex items-center gap-2.5">
             <KestrelLogo size={24} variant="dark" />
             <span className="font-semibold text-white">kestrel</span>
-            <span className="font-mono-num text-[#666666]">· gno.land onyx-1</span>
+            <span className="font-mono-num text-[#64646c]">· gno.land onyx-1</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <a href={`${ONYX_BASE}/dex`} target="_blank" rel="noreferrer" className="hover:text-white">
+            <a href={`${ONYX_BASE}/dex`} target="_blank" rel="noreferrer" className="transition hover:text-white">
               gnoweb DEX
             </a>
-            <a href={`${ONYX_BASE}/volhook`} target="_blank" rel="noreferrer" className="hover:text-white">
+            <a href={`${ONYX_BASE}/volhook`} target="_blank" rel="noreferrer" className="transition hover:text-white">
               VolGuard Realm
             </a>
-            <a href="https://github.com/gifarz/kestrel" target="_blank" rel="noreferrer" className="hover:text-white">
+            <a
+              href="https://github.com/gifarz/kestrel"
+              target="_blank"
+              rel="noreferrer"
+              className="transition hover:text-white"
+            >
               GitHub
             </a>
             <button onClick={() => onLaunchTerminal()} className="font-medium text-white hover:underline">
