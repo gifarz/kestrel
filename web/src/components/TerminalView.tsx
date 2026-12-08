@@ -12,6 +12,7 @@ import {
   AreaChart,
   Sparkles,
   X,
+  HelpCircle,
 } from "lucide-react";
 import { KestrelLogo } from "./KestrelLogo";
 import { PriceChart } from "./PriceChart";
@@ -19,6 +20,7 @@ import { DepthChart } from "./DepthChart";
 import { OrderbookPanel } from "./OrderbookPanel";
 import { OrderTicket } from "./OrderTicket";
 import { VaultModal } from "./VaultModal";
+import { TerminalGuideModal } from "./TerminalGuideModal";
 import { DEFAULT_LIVE_CONFIG, KestrelLiveClient, LIVE_DEFAULT_VIEW_ADDR } from "../lib/gnoClient";
 import { KestrelSimEngine } from "../lib/simEngine";
 import {
@@ -71,7 +73,23 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [bottomTab, setBottomTab] = useState<BottomTab>("orders");
   const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(() => {
+    try {
+      return window.localStorage.getItem("kestrel_terminal_guide_seen") !== "1";
+    } catch {
+      return false;
+    }
+  });
   const [busy, setBusy] = useState(false);
+
+  const dismissGuide = useCallback(() => {
+    setGuideOpen(false);
+    try {
+      window.localStorage.setItem("kestrel_terminal_guide_seen", "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const marketMenuRef = useRef<HTMLDivElement | null>(null);
@@ -270,16 +288,17 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       {/* === 1. COMPACT 44PX TOP NAV BAR === */}
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#09090b] px-3 text-xs">
         <div className="flex items-center gap-5">
-          <button onClick={onBackHome} className="flex items-center gap-2 font-semibold tracking-tight">
+          <button
+            onClick={onBackHome}
+            title="Back to Kestrel Landing Page"
+            className="flex items-center gap-2 font-semibold tracking-tight transition hover:opacity-85"
+          >
             <KestrelLogo size={24} variant="dark" />
             <span className="text-sm text-white">kestrel</span>
           </button>
 
           <nav className="hidden items-center gap-4 text-[11px] font-medium md:flex">
             <span className="text-white">Trade</span>
-            <button onClick={onBackHome} className="text-[#8e8e96] transition hover:text-white">
-              Overview
-            </button>
             <button
               onClick={() => {
                 setMarketMenuOpen(false);
@@ -305,6 +324,16 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             >
               VolGuard
             </a>
+            <button
+              type="button"
+              onClick={() => {
+                setMarketMenuOpen(false);
+                setGuideOpen(true);
+              }}
+              className="inline-flex items-center gap-1 text-[#8e8e96] transition hover:text-white"
+            >
+              <HelpCircle className="h-3 w-3" /> Guide
+            </button>
           </nav>
         </div>
 
@@ -749,6 +778,8 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         onDeposit={handleDeposit}
         onWithdraw={handleWithdraw}
       />
+
+      <TerminalGuideModal open={guideOpen} onClose={dismissGuide} onStartSandbox={switchToSandbox} />
     </div>
   );
 }

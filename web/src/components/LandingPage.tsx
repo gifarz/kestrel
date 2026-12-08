@@ -121,6 +121,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   const liveClient = useMemo(() => new KestrelLiveClient(DEFAULT_LIVE_CONFIG), []);
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [navScrolled, setNavScrolled] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [tierTab, setTierTab] = useState<"regimes" | "orders">("regimes");
   const [previewMarketId, setPreviewMarketId] = useState("GNOT-kUSD");
@@ -130,6 +131,13 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   const [orderbook, setOrderbook] = useState<OrderbookData>(() => sim.getOrderbook("GNOT-kUSD", 5));
   const [trades, setTrades] = useState<TradeFill[]>(() => sim.getTrades("GNOT-kUSD", 16));
   const [volRegime, setVolRegime] = useState<VolHookRegime>(() => sim.getVolRegime("GNOT-kUSD"));
+
+  useEffect(() => {
+    const onScroll = () => setNavScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -294,8 +302,14 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
       <TradingBackdrop />
 
-      {/* === FLOATING PILL NAVBAR (STICKY ACROSS FULL PAGE) === */}
-      <header className="animate-pro-nav sticky top-0 z-40 border-b border-white/[0.06] bg-[#08080a]/85 px-4 py-3.5 backdrop-blur-xl">
+      {/* === FLOATING PILL NAVBAR (FIXED & TRANSPARENT AT INITIAL TOP, FROSTED ON SCROLL) === */}
+      <header
+        className={`animate-pro-nav fixed top-0 right-0 left-0 z-40 px-4 py-3.5 transition-all duration-300 ${
+          navScrolled
+            ? "border-b border-white/[0.08] bg-[#08080a]/85 backdrop-blur-xl"
+            : "border-b border-transparent bg-transparent"
+        }`}
+      >
         <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-4">
           <a href="#home" className="flex items-center gap-2.5">
             <KestrelLogo size={32} variant="dark" />
@@ -392,7 +406,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
       <main id="main-content" className="relative z-10">
         {/* === 1. TRADERS HUB HERO (CLEAN 1440x900 FRAMING + DOT-MATRIX HORIZON) === */}
-        <section className="relative overflow-hidden border-b border-white/[0.08] pt-16 sm:pt-24">
+        <section className="relative overflow-hidden border-b border-white/[0.08] pt-28 sm:pt-36">
           <div className="mx-auto max-w-[1240px] px-4">
             <div className="mx-auto max-w-[740px] text-center">
               <div className="animate-pro-rise mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium text-[#d4d4d8]">
