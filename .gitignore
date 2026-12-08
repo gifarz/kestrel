@@ -1,0 +1,13 @@
+# Local Gno test cache & stdlib mirror
+.gnohome/
+.gnokeys/
+.deploy-stage/
+contracts/gno.land/p/nt/
+
+# Node / Build outputs
+node_modules/
+dist/
+.vite/
+*.log
+.env
+.env.local

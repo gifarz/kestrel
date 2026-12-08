@@ -1,0 +1,2 @@
+module = "gno.land/p/kestrel/orderbook"
+gno = "0.9"
