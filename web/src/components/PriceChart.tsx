@@ -1,5 +1,17 @@
-import { useMemo, useState } from "react";
-import { fmtScaled, type MarketInfo, type TradeFill } from "../lib/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CandlestickSeries,
+  ColorType,
+  CrosshairMode,
+  HistogramSeries,
+  LineSeries,
+  LineStyle,
+  createChart,
+  type IChartApi,
+  type UTCTimestamp,
+} from "lightweight-charts";
+import { RotateCcw } from "lucide-react";
+import { PRICE_SCALE, type MarketInfo, type TradeFill } from "../lib/types";
 
 interface PriceChartProps {
   market: MarketInfo;
@@ -7,472 +19,406 @@ interface PriceChartProps {
   priceDecimals: number;
 }
 
-interface Candle {
+interface BarData {
+  time: UTCTimestamp;
   open: number;
   high: number;
   low: number;
   close: number;
-  vol: number;
-  timeLabel: string;
+  volume: number;
 }
 
 const TIMEFRAMES = ["1m", "5m", "15m", "1H", "4H"] as const;
 type Timeframe = (typeof TIMEFRAMES)[number];
 
 interface TfSpec {
-  stepMinutes: number;
+  stepSec: number;
   bars: number;
-  volPct: number; // per-bar volatility as fraction of price
-  driftPct: number; // net start-to-end trend offset
+  volPct: number;
+  driftPct: number;
   seedOffset: number;
   volMult: number;
   blocksPerBar: number;
 }
 
 const TF_SPECS: Record<Timeframe, TfSpec> = {
-  "1m": { stepMinutes: 1, bars: 34, volPct: 0.0014, driftPct: -0.0022, seedOffset: 1.1, volMult: 1, blocksPerBar: 1 },
-  "5m": { stepMinutes: 5, bars: 30, volPct: 0.0032, driftPct: 0.0065, seedOffset: 3.7, volMult: 3.8, blocksPerBar: 3 },
-  "15m": { stepMinutes: 15, bars: 28, volPct: 0.0058, driftPct: -0.011, seedOffset: 7.3, volMult: 9.5, blocksPerBar: 8 },
-  "1H": { stepMinutes: 60, bars: 26, volPct: 0.0115, driftPct: 0.024, seedOffset: 13.9, volMult: 32, blocksPerBar: 25 },
-  "4H": { stepMinutes: 240, bars: 24, volPct: 0.022, driftPct: -0.042, seedOffset: 23.4, volMult: 110, blocksPerBar: 90 },
+  "1m": { stepSec: 60, bars: 96, volPct: 0.0014, driftPct: -0.004, seedOffset: 1.1, volMult: 1, blocksPerBar: 1 },
+  "5m": { stepSec: 300, bars: 96, volPct: 0.0031, driftPct: 0.011, seedOffset: 3.7, volMult: 4, blocksPerBar: 3 },
+  "15m": { stepSec: 900, bars: 96, volPct: 0.0056, driftPct: -0.018, seedOffset: 7.3, volMult: 11, blocksPerBar: 8 },
+  "1H": { stepSec: 3600, bars: 96, volPct: 0.011, driftPct: 0.036, seedOffset: 13.9, volMult: 38, blocksPerBar: 25 },
+  "4H": { stepSec: 14400, bars: 90, volPct: 0.021, driftPct: -0.055, seedOffset: 23.4, volMult: 130, blocksPerBar: 90 },
 };
 
-function formatTimeLabel(date: Date, tf: Timeframe): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  if (tf === "4H") {
-    const mon = date.toLocaleString("en-US", { month: "short" });
-    return `${mon} ${pad(date.getDate())} ${pad(date.getHours())}:00`;
-  }
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
-/**
- * Deterministic PRNG so each (market, timeframe) produces a distinct,
- * stable, realistic OHLCV series rather than a single rescaled sine wave.
- */
 function seededNoise(seed: number): number {
   const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
 }
 
+function computeEMA(bars: BarData[], period: number): Array<{ time: UTCTimestamp; value: number }> {
+  if (bars.length === 0) return [];
+  const k = 2 / (period + 1);
+  const out: Array<{ time: UTCTimestamp; value: number }> = [];
+  let ema = bars[0].close;
+  for (let i = 0; i < bars.length; i++) {
+    ema = i === 0 ? bars[i].close : bars[i].close * k + ema * (1 - k);
+    out.push({ time: bars[i].time, value: ema });
+  }
+  return out;
+}
+
+/**
+ * TradingView Lightweight Charts (v5) 60fps canvas candlestick & volume engine:
+ * - Native zoom, click-drag pan, draggable Y/X axes, and crosshair legend
+ * - Toggleable EMA 9, EMA 21, and on-chain TWAP oracle price line
+ */
 export function PriceChart({ market, trades, priceDecimals }: PriceChartProps) {
   const [tf, setTf] = useState<Timeframe>("15m");
-  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-  const [cursorY, setCursorY] = useState<number | null>(null);
+  const [showEma, setShowEma] = useState(true);
+  const [showTwap, setShowTwap] = useState(true);
+  const [hoveredBar, setHoveredBar] = useState<BarData | null>(null);
 
-  const candles = useMemo<Candle[]>(() => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartRef = useRef<IChartApi | null>(null);
+
+  const bars = useMemo<BarData[]>(() => {
     const spec = TF_SPECS[tf];
-    const anchorPx = market.lastPrice || market.midPrice || 2_000_000;
-    const tick = Math.max(market.tickSize || 1_000, 1);
+    const anchorPx = (market.lastPrice || market.midPrice || 2_000_000) / PRICE_SCALE;
+    const tick = Math.max((market.tickSize || 1_000) / PRICE_SCALE, Math.pow(10, -priceDecimals));
     const mktHash = market.id.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
 
     // Bucket real on-chain fills by timeframe block window
     const chron = [...trades].reverse();
-    const bucketedLive: Array<{ open: number; high: number; low: number; close: number; vol: number }> = [];
+    const bucketedLive: Array<{ open: number; high: number; low: number; close: number; volume: number }> = [];
     if (chron.length > 0) {
       let curBucket = Math.floor(chron[0].height / spec.blocksPerBar);
-      let bOpen = chron[0].price;
-      let bHigh = chron[0].price;
-      let bLow = chron[0].price;
-      let bClose = chron[0].price;
-      let bVol = chron[0].baseQty;
+      let bOpen = chron[0].price / PRICE_SCALE;
+      let bHigh = bOpen;
+      let bLow = bOpen;
+      let bClose = bOpen;
+      let bVol = chron[0].baseQty / PRICE_SCALE;
 
       for (let i = 1; i < chron.length; i++) {
         const tr = chron[i];
+        const px = tr.price / PRICE_SCALE;
+        const qty = tr.baseQty / PRICE_SCALE;
         const b = Math.floor(tr.height / spec.blocksPerBar);
         if (b !== curBucket) {
-          bucketedLive.push({ open: bOpen, high: bHigh, low: bLow, close: bClose, vol: bVol });
+          bucketedLive.push({ open: bOpen, high: bHigh, low: bLow, close: bClose, volume: bVol });
           curBucket = b;
           bOpen = bClose;
-          bHigh = Math.max(bOpen, tr.price);
-          bLow = Math.min(bOpen, tr.price);
-          bClose = tr.price;
-          bVol = tr.baseQty;
+          bHigh = Math.max(bOpen, px);
+          bLow = Math.min(bOpen, px);
+          bClose = px;
+          bVol = qty;
         } else {
-          bHigh = Math.max(bHigh, tr.price);
-          bLow = Math.min(bLow, tr.price);
-          bClose = tr.price;
-          bVol += tr.baseQty;
+          bHigh = Math.max(bHigh, px);
+          bLow = Math.min(bLow, px);
+          bClose = px;
+          bVol += qty;
         }
       }
-      bucketedLive.push({ open: bOpen, high: bHigh, low: bLow, close: bClose, vol: bVol });
+      bucketedLive.push({ open: bOpen, high: bHigh, low: bLow, close: bClose, volume: bVol });
     }
 
-    const liveSlice = bucketedLive.slice(-Math.min(6, Math.max(1, Math.floor(spec.bars / 4))));
-    const histCount = Math.max(12, spec.bars - liveSlice.length);
+    const liveSlice = bucketedLive.slice(-Math.min(8, Math.max(1, Math.floor(spec.bars / 8))));
+    const histCount = Math.max(40, spec.bars - liveSlice.length);
     const targetEnd = liveSlice.length > 0 ? liveSlice[0].open : anchorPx;
-    const startPx = Math.max(tick, Math.round(targetEnd * (1 - spec.driftPct)));
+    const startPx = Math.max(tick, targetEnd * (1 - spec.driftPct));
 
-    // Build distinct historical walk that converges cleanly into the live on-chain anchor
+    // Build distinct historical price walk converging smoothly into the live chain price
     const closes: number[] = [startPx];
     let cur = startPx;
     for (let i = 1; i <= histCount; i++) {
       const progress = i / histCount;
-      const n1 = seededNoise(mktHash * 13 + spec.seedOffset * 31 + i * 1.7) - 0.5;
-      const n2 = seededNoise(mktHash * 29 + spec.seedOffset * 17 + i * 3.1) - 0.5;
-      const swing = Math.sin(i * (0.35 + (spec.seedOffset % 0.45)) + spec.seedOffset) * 0.45;
-      const shock = (n1 * 1.3 + n2 * 0.7 + swing) * anchorPx * spec.volPct;
-      // Smooth mean-reversion pull toward targetEnd as we approach the live edge
-      const pull = (targetEnd - cur) * (0.08 + progress * progress * 0.35);
-      cur = Math.max(tick, Math.round(cur + shock + pull));
+      const n1 = seededNoise(mktHash * 13 + spec.seedOffset * 31 + i * 1.73) - 0.5;
+      const n2 = seededNoise(mktHash * 29 + spec.seedOffset * 17 + i * 3.11) - 0.5;
+      const wave = Math.sin(i * (0.21 + (spec.seedOffset % 0.18)) + spec.seedOffset) * 0.4;
+      const shock = (n1 * 1.25 + n2 * 0.7 + wave) * anchorPx * spec.volPct;
+      const pull = (targetEnd - cur) * (0.04 + progress * progress * 0.28);
+      cur = Math.max(tick, cur + shock + pull);
       closes.push(cur);
     }
     closes[closes.length - 1] = targetEnd;
 
-    const now = Date.now();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const alignedNow = Math.floor(nowSec / spec.stepSec) * spec.stepSec;
     const totalBars = histCount + liveSlice.length;
-    const out: Candle[] = [];
+    const out: BarData[] = [];
 
     for (let i = 0; i < histCount; i++) {
       const open = closes[i];
       const close = closes[i + 1];
       const bodySpan = Math.abs(close - open);
-      const wickBase = Math.max(tick, Math.round(anchorPx * spec.volPct * 0.42));
-      const hiExt = Math.round(wickBase * (0.35 + seededNoise(spec.seedOffset * 97 + i * 5.3) * 1.15));
-      const loExt = Math.round(wickBase * (0.35 + seededNoise(spec.seedOffset * 61 + i * 7.9) * 1.15));
-      const barTime = new Date(now - (totalBars - 1 - i) * spec.stepMinutes * 60_000);
-      const baseVol = (2_500_000 + seededNoise(spec.seedOffset * 41 + i * 11.3) * 9_500_000) * spec.volMult;
-      const volBoost = 1 + Math.min(1.8, bodySpan / Math.max(1, anchorPx * spec.volPct));
+      const wickBase = Math.max(tick, anchorPx * spec.volPct * 0.42);
+      const hiExt = wickBase * (0.3 + seededNoise(spec.seedOffset * 97 + i * 5.3) * 1.15);
+      const loExt = wickBase * (0.3 + seededNoise(spec.seedOffset * 61 + i * 7.9) * 1.15);
+      const baseVol = (2.5 + seededNoise(spec.seedOffset * 41 + i * 11.3) * 12) * spec.volMult;
+      const volBoost = 1 + Math.min(2.2, bodySpan / Math.max(tick, anchorPx * spec.volPct));
+      const ts = (alignedNow - (totalBars - 1 - i) * spec.stepSec) as UTCTimestamp;
 
       out.push({
+        time: ts,
         open,
         close,
         high: Math.max(open, close) + hiExt,
         low: Math.max(tick, Math.min(open, close) - loExt),
-        vol: Math.round(baseVol * volBoost),
-        timeLabel: formatTimeLabel(barTime, tf),
+        volume: Number((baseVol * volBoost).toFixed(2)),
       });
     }
 
     for (let j = 0; j < liveSlice.length; j++) {
       const lv = liveSlice[j];
-      const pad = Math.max(tick, Math.round(anchorPx * spec.volPct * 0.18));
-      const barTime = new Date(now - (liveSlice.length - 1 - j) * spec.stepMinutes * 60_000);
+      const pad = Math.max(tick, anchorPx * spec.volPct * 0.16);
+      const ts = (alignedNow - (liveSlice.length - 1 - j) * spec.stepSec) as UTCTimestamp;
       out.push({
+        time: ts,
         open: lv.open,
         close: lv.close,
         high: Math.max(lv.high, lv.open, lv.close) + pad,
         low: Math.max(tick, Math.min(lv.low, lv.open, lv.close) - pad),
-        vol: Math.max(lv.vol, Math.round(2_000_000 * spec.volMult)),
-        timeLabel: formatTimeLabel(barTime, tf),
+        volume: Number(Math.max(lv.volume, 2.2 * spec.volMult).toFixed(2)),
       });
     }
 
     return out;
-  }, [market.id, market.midPrice, market.lastPrice, market.tickSize, trades, tf]);
+  }, [market.id, market.midPrice, market.lastPrice, market.tickSize, trades, tf, priceDecimals]);
 
-  const activeCandle = hoverIdx !== null && candles[hoverIdx] ? candles[hoverIdx] : candles[candles.length - 1];
-  const activeBull = activeCandle ? activeCandle.close >= activeCandle.open : true;
+  const barMap = useMemo(() => {
+    const m = new Map<number, BarData>();
+    for (const b of bars) m.set(Number(b.time), b);
+    return m;
+  }, [bars]);
 
-  const firstOpen = candles[0]?.open || 1;
-  const latestClose = candles[candles.length - 1]?.close || firstOpen;
-  const periodChangePct = ((latestClose - firstOpen) / firstOpen) * 100;
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
 
-  const width = 760;
-  const height = 340;
-  const padLeft = 10;
-  const padRight = 76;
-  const padTop = 14;
-  const padBot = 24;
-  const volH = 42;
-  const chartH = height - padTop - padBot - volH - 10;
-  const plotW = width - padLeft - padRight;
+    const chart = createChart(el, {
+      width: el.clientWidth || 600,
+      height: el.clientHeight || 280,
+      layout: {
+        background: { type: ColorType.Solid, color: "#0b0b0d" },
+        textColor: "#787880",
+        fontFamily: "'Geist Mono', ui-monospace, SFMono-Regular, monospace",
+        fontSize: 10.5,
+        attributionLogo: false,
+      },
+      grid: {
+        vertLines: { color: "rgba(255, 255, 255, 0.035)" },
+        horzLines: { color: "rgba(255, 255, 255, 0.045)" },
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: {
+          color: "rgba(255, 255, 255, 0.28)",
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: "#27272a",
+        },
+        horzLine: {
+          color: "rgba(255, 255, 255, 0.28)",
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: "#27272a",
+        },
+      },
+      rightPriceScale: {
+        borderColor: "rgba(255, 255, 255, 0.08)",
+        scaleMargins: { top: 0.08, bottom: 0.24 },
+      },
+      timeScale: {
+        borderColor: "rgba(255, 255, 255, 0.08)",
+        timeVisible: true,
+        secondsVisible: false,
+        rightOffset: 6,
+        barSpacing: 8,
+      },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+    });
 
-  const rawMin = Math.min(...candles.map((c) => c.low), market.twap || Infinity);
-  const rawMax = Math.max(...candles.map((c) => c.high), market.twap || 0);
-  const rawSpan = Math.max(1, rawMax - rawMin);
-  const minPx = Math.max(1, Math.round(rawMin - rawSpan * 0.07));
-  const maxPx = Math.round(rawMax + rawSpan * 0.07);
-  const span = Math.max(1, maxPx - minPx);
-  const maxVol = Math.max(...candles.map((c) => c.vol), 1);
+    chartRef.current = chart;
 
-  const yOf = (px: number) => padTop + chartH - ((px - minPx) / span) * chartH;
-  const pxOf = (y: number) => Math.round(maxPx - ((y - padTop) / chartH) * span);
-  const stepX = plotW / Math.max(1, candles.length);
-  const candleW = Math.max(5, Math.min(13, stepX * 0.6));
-  const twapY = market.twap > 0 ? yOf(market.twap) : null;
+    const candleSeries = chart.addSeries(CandlestickSeries, {
+      upColor: "#22c55e",
+      downColor: "#ef4444",
+      wickUpColor: "#22c55e",
+      wickDownColor: "#ef4444",
+      borderVisible: false,
+      priceFormat: {
+        type: "price",
+        precision: priceDecimals,
+        minMove: Math.pow(10, -priceDecimals),
+      },
+    });
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const svgX = ((e.clientX - rect.left) / rect.width) * width;
-    const svgY = ((e.clientY - rect.top) / rect.height) * height;
-    if (svgX < padLeft || svgX > width - padRight || svgY < padTop || svgY > padTop + chartH) {
-      setHoverIdx(null);
-      setCursorY(null);
-      return;
+    candleSeries.setData(
+      bars.map((b) => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }))
+    );
+
+    // Volume histogram cleanly docked in the bottom 20%
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      priceScaleId: "",
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
+    volumeSeries.priceScale().applyOptions({
+      scaleMargins: { top: 0.8, bottom: 0 },
+    });
+    volumeSeries.setData(
+      bars.map((b) => ({
+        time: b.time,
+        value: b.volume,
+        color: b.close >= b.open ? "rgba(34, 197, 94, 0.24)" : "rgba(239, 68, 68, 0.24)",
+      }))
+    );
+
+    if (showEma) {
+      const ema9 = chart.addSeries(LineSeries, {
+        color: "rgba(255, 255, 255, 0.78)",
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      ema9.setData(computeEMA(bars, 9));
+
+      const ema21 = chart.addSeries(LineSeries, {
+        color: "rgba(161, 161, 170, 0.45)",
+        lineWidth: 1,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      ema21.setData(computeEMA(bars, 21));
     }
-    const idx = Math.max(0, Math.min(candles.length - 1, Math.floor((svgX - padLeft) / stepX)));
-    setHoverIdx(idx);
-    setCursorY(svgY);
-  };
 
-  const hoveredCx = hoverIdx !== null ? padLeft + hoverIdx * stepX + stepX / 2 : null;
-  const cursorPx = cursorY !== null ? pxOf(cursorY) : null;
+    if (showTwap && market.twap > 0) {
+      candleSeries.createPriceLine({
+        price: market.twap / PRICE_SCALE,
+        color: "rgba(255, 255, 255, 0.55)",
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+        title: "TWAP",
+      });
+    }
 
-  // Pick 5 evenly spaced X-axis time ticks
-  const xTickIndices = [0, 0.25, 0.5, 0.75, 1]
-    .map((f) => Math.min(candles.length - 1, Math.round(f * (candles.length - 1))))
-    .filter((v, i, arr) => i === 0 || v !== arr[i - 1]);
+    // Show the most recent ~48 candles cleanly on initial load so user can zoom out or pan left
+    const visibleFrom = Math.max(0, bars.length - 48);
+    chart.timeScale().setVisibleLogicalRange({ from: visibleFrom, to: bars.length + 3 });
+
+    chart.subscribeCrosshairMove((param) => {
+      if (!param.time) {
+        setHoveredBar(null);
+        return;
+      }
+      const found = barMap.get(Number(param.time));
+      setHoveredBar(found ?? null);
+    });
+
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          chart.applyOptions({ width, height });
+        }
+      }
+    });
+    ro.observe(el);
+
+    return () => {
+      ro.disconnect();
+      chart.remove();
+      chartRef.current = null;
+    };
+  }, [bars, barMap, market.twap, priceDecimals, showEma, showTwap]);
+
+  const activeBar = hoveredBar ?? bars[bars.length - 1];
+  const activeBull = activeBar ? activeBar.close >= activeBar.open : true;
+  const barChangePct = activeBar && activeBar.open > 0 ? ((activeBar.close - activeBar.open) / activeBar.open) * 100 : 0;
 
   return (
-    <div className="flex h-full flex-col bg-[#0b0b0d]">
-      {/* Sub-toolbar: Timeframes + Period % Change + Live / Hovered OHLC Readout */}
+    <div className="flex h-full min-h-0 flex-col bg-[#0b0b0d]">
+      {/* TradingView-Style Sub-Toolbar */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-3 py-1.5 text-[11px]">
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {TIMEFRAMES.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => {
                 setTf(item);
-                setHoverIdx(null);
-                setCursorY(null);
+                setHoveredBar(null);
               }}
               className={`rounded px-2 py-0.5 font-mono-num transition ${
-                tf === item ? "bg-white text-[#08080a] font-semibold" : "text-[#787880] hover:text-white"
+                tf === item ? "bg-white font-semibold text-[#08080a]" : "text-[#787880] hover:text-white"
               }`}
             >
               {item}
             </button>
           ))}
-          <span className="ml-1.5 hidden text-white/15 sm:inline">|</span>
-          <span
-            className={`ml-1 hidden font-mono-num text-[10px] font-medium sm:inline ${
-              periodChangePct >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"
+
+          <span className="mx-1 hidden text-white/15 sm:inline">|</span>
+
+          <button
+            type="button"
+            onClick={() => setShowEma((v) => !v)}
+            className={`rounded px-1.5 py-0.5 font-mono-num text-[10px] transition ${
+              showEma ? "bg-white/[0.1] text-white" : "text-[#64646c] hover:text-[#a1a1aa]"
             }`}
           >
-            {tf} {periodChangePct >= 0 ? "+" : ""}
-            {periodChangePct.toFixed(2)}%
-          </span>
+            EMA 9/21
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowTwap((v) => !v)}
+            className={`rounded px-1.5 py-0.5 font-mono-num text-[10px] transition ${
+              showTwap ? "bg-white/[0.1] text-white" : "text-[#64646c] hover:text-[#a1a1aa]"
+            }`}
+          >
+            TWAP
+          </button>
+          <button
+            type="button"
+            title="Reset zoom"
+            onClick={() => chartRef.current?.timeScale().fitContent()}
+            className="rounded p-1 text-[#787880] transition hover:bg-white/[0.06] hover:text-white"
+          >
+            <RotateCcw className="h-3 w-3" />
+          </button>
         </div>
 
-        {activeCandle && (
+        {/* Live / Hovered OHLCV Legend */}
+        {activeBar && (
           <div className="font-mono-num flex flex-wrap items-center gap-2.5 text-[10px] text-[#787880]">
-            <span className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[9.5px] text-[#d4d4d8]">
-              {activeCandle.timeLabel}
+            <span>
+              O <strong className="text-[#fafafa]">{activeBar.open.toFixed(priceDecimals)}</strong>
             </span>
             <span>
-              O <strong className="text-[#fafafa]">{fmtScaled(activeCandle.open, priceDecimals)}</strong>
+              H <strong className="text-[#22c55e]">{activeBar.high.toFixed(priceDecimals)}</strong>
             </span>
             <span>
-              H <strong className="text-[#22c55e]">{fmtScaled(activeCandle.high, priceDecimals)}</strong>
-            </span>
-            <span>
-              L <strong className="text-[#ef4444]">{fmtScaled(activeCandle.low, priceDecimals)}</strong>
+              L <strong className="text-[#ef4444]">{activeBar.low.toFixed(priceDecimals)}</strong>
             </span>
             <span>
               C{" "}
               <strong className={activeBull ? "text-[#22c55e]" : "text-[#ef4444]"}>
-                {fmtScaled(activeCandle.close, priceDecimals)}
+                {activeBar.close.toFixed(priceDecimals)}
               </strong>
             </span>
+            <span className={activeBull ? "text-[#22c55e]" : "text-[#ef4444]"}>
+              ({barChangePct >= 0 ? "+" : ""}
+              {barChangePct.toFixed(2)}%)
+            </span>
+            <span className="hidden text-[#a1a1aa] xl:inline">Vol {activeBar.volume.toFixed(1)}</span>
           </div>
         )}
       </div>
 
-      {/* Main Interactive SVG Canvas */}
-      <div className="relative min-h-0 flex-1 px-1 py-1">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          preserveAspectRatio="none"
-          onMouseMove={handleMouseMove}
-          onMouseLeave={() => {
-            setHoverIdx(null);
-            setCursorY(null);
-          }}
-          className="h-full w-full cursor-crosshair select-none"
-          role="img"
-          aria-label={`${market.id} ${tf} candlestick chart`}
-        >
-          {/* Horizontal Price Grid + Non-Colliding Y-Axis Ticks */}
-          {[0, 0.2, 0.4, 0.6, 0.8, 1].map((f) => {
-            const py = padTop + chartH * f;
-            const pxVal = Math.round(maxPx - span * f);
-            const collidesTwap = twapY !== null && Math.abs(py - twapY) < 15;
-            const collidesCursor = cursorY !== null && Math.abs(py - cursorY) < 15;
-            return (
-              <g key={f}>
-                <line
-                  x1={padLeft}
-                  y1={py}
-                  x2={width - padRight}
-                  y2={py}
-                  stroke="rgba(255,255,255,0.045)"
-                  strokeWidth="1"
-                />
-                {!collidesTwap && !collidesCursor && (
-                  <text
-                    x={width - padRight + 8}
-                    y={py + 3.5}
-                    fill="#71717a"
-                    fontSize="10"
-                    fontFamily="Geist Mono, monospace"
-                  >
-                    {fmtScaled(pxVal, priceDecimals)}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-
-          {/* Vertical subtle grid lines + Real X-Axis Time Labels */}
-          {xTickIndices.map((idx) => {
-            const vx = padLeft + idx * stepX + stepX / 2;
-            const anchor = idx === 0 ? "start" : idx === candles.length - 1 ? "end" : "middle";
-            return (
-              <g key={idx}>
-                <line
-                  x1={vx}
-                  y1={padTop}
-                  x2={vx}
-                  y2={height - padBot}
-                  stroke="rgba(255,255,255,0.03)"
-                  strokeWidth="1"
-                />
-                <text
-                  x={vx}
-                  y={height - 6}
-                  textAnchor={anchor}
-                  fill="#64646c"
-                  fontSize="9.5"
-                  fontFamily="Geist Mono, monospace"
-                >
-                  {candles[idx]?.timeLabel}
-                </text>
-              </g>
-            );
-          })}
-
-          {/* Right Y-axis hairline divider */}
-          <line
-            x1={width - padRight}
-            y1={padTop}
-            x2={width - padRight}
-            y2={height - padBot}
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="1"
-          />
-
-          {/* TWAP Oracle dashed horizontal price line */}
-          {twapY !== null && twapY >= padTop && twapY <= padTop + chartH && (
-            <g>
-              <line
-                x1={padLeft}
-                y1={twapY}
-                x2={width - padRight}
-                y2={twapY}
-                stroke="#ffffff"
-                strokeOpacity="0.45"
-                strokeDasharray="3 3"
-                strokeWidth="1"
-              />
-              <rect x={width - padRight + 3} y={twapY - 8.5} width="69" height="17" rx="3" fill="#ffffff" />
-              <text
-                x={width - padRight + 8}
-                y={twapY + 3.5}
-                fill="#09090b"
-                fontSize="9.5"
-                fontWeight="600"
-                fontFamily="Geist Mono, monospace"
-              >
-                {fmtScaled(market.twap, priceDecimals)}
-              </text>
-            </g>
-          )}
-
-          {/* Candlesticks + Volume Histogram */}
-          {candles.map((c, i) => {
-            const cx = padLeft + i * stepX + stepX / 2;
-            const bull = c.close >= c.open;
-            const color = bull ? "#22c55e" : "#ef4444";
-            const yHigh = yOf(c.high);
-            const yLow = yOf(c.low);
-            const yOpen = yOf(c.open);
-            const yClose = yOf(c.close);
-            const bodyTop = Math.min(yOpen, yClose);
-            const bodyH = Math.max(2, Math.abs(yClose - yOpen));
-            const vBarH = Math.max(2, (c.vol / maxVol) * volH);
-            const vBarY = height - padBot - vBarH;
-            const isHovered = hoverIdx === i;
-
-            return (
-              <g key={`${tf}-${i}`}>
-                {isHovered && (
-                  <rect
-                    x={cx - stepX / 2}
-                    y={padTop}
-                    width={stepX}
-                    height={height - padTop - padBot}
-                    fill="rgba(255,255,255,0.035)"
-                  />
-                )}
-                <rect
-                  x={cx - candleW / 2}
-                  y={vBarY}
-                  width={candleW}
-                  height={vBarH}
-                  rx="1"
-                  fill={bull ? "rgba(34, 197, 94, 0.22)" : "rgba(239, 68, 68, 0.22)"}
-                />
-                <line x1={cx} y1={yHigh} x2={cx} y2={yLow} stroke={color} strokeWidth={isHovered ? "1.6" : "1.2"} />
-                <rect
-                  x={cx - candleW / 2}
-                  y={bodyTop}
-                  width={candleW}
-                  height={bodyH}
-                  rx="1"
-                  fill={color}
-                  fillOpacity={isHovered ? 1 : 0.92}
-                />
-              </g>
-            );
-          })}
-
-          {/* Interactive Crosshair Hairlines + Live Cursor Price Tag */}
-          {hoveredCx !== null && cursorY !== null && cursorPx !== null && (
-            <g className="pointer-events-none">
-              <line
-                x1={hoveredCx}
-                y1={padTop}
-                x2={hoveredCx}
-                y2={height - padBot}
-                stroke="rgba(255,255,255,0.28)"
-                strokeDasharray="3 3"
-                strokeWidth="1"
-              />
-              <line
-                x1={padLeft}
-                y1={cursorY}
-                x2={width - padRight}
-                y2={cursorY}
-                stroke="rgba(255,255,255,0.28)"
-                strokeDasharray="3 3"
-                strokeWidth="1"
-              />
-              <rect
-                x={width - padRight + 3}
-                y={cursorY - 8.5}
-                width="69"
-                height="17"
-                rx="3"
-                fill="#27272a"
-                stroke="rgba(255,255,255,0.35)"
-                strokeWidth="0.75"
-              />
-              <text
-                x={width - padRight + 8}
-                y={cursorY + 3.5}
-                fill="#fafafa"
-                fontSize="9.5"
-                fontWeight="600"
-                fontFamily="Geist Mono, monospace"
-              >
-                {fmtScaled(cursorPx, priceDecimals)}
-              </text>
-            </g>
-          )}
-        </svg>
-      </div>
+      {/* TradingView Canvas Mount */}
+      <div ref={containerRef} className="min-h-0 flex-1 w-full" />
     </div>
   );
 }
