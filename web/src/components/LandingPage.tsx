@@ -57,12 +57,12 @@ const ONYX_BASE = `https://onyx.testnets.gno.land/r/${DEFAULT_LIVE_CONFIG.namesp
 const ONYX_PKG_BASE = `https://onyx.testnets.gno.land/p/${DEFAULT_LIVE_CONFIG.namespace}`;
 
 /**
- * Rising dot-matrix / pixel-bar horizon silhouette in crisp monochrome white on black.
+ * Animated rising dot-matrix / pixel-bar orderbook horizon silhouette in monochrome white.
  */
 function DotMatrixHorizon() {
   const cols = 48;
   const rows = 12;
-  const cells: Array<{ x: number; y: number; opacity: number; h: number }> = [];
+  const cells: Array<{ x: number; y: number; opacity: number; h: number; delay: string }> = [];
 
   for (let c = 0; c < cols; c++) {
     const nx = (c - cols / 2) / (cols / 2);
@@ -71,12 +71,14 @@ function DotMatrixHorizon() {
     const maxRow = Math.max(1, Math.min(rows, Math.round(ridge + wave)));
     for (let r = 0; r < maxRow; r++) {
       const distFromEdge = maxRow - r;
-      const op = Math.min(0.82, 0.14 + (distFromEdge / rows) * 0.68);
+      const op = Math.min(0.84, 0.16 + (distFromEdge / rows) * 0.68);
+      const delaySec = ((c * 0.09 + r * 0.14) % 3.2).toFixed(2);
       cells.push({
         x: c * 24 + 8,
         y: (rows - 1 - r) * 14 + 6,
         opacity: Number(op.toFixed(2)),
         h: (c + r) % 3 === 0 ? 7 : 4,
+        delay: `${delaySec}s`,
       });
     }
   }
@@ -84,7 +86,7 @@ function DotMatrixHorizon() {
   return (
     <svg
       viewBox={`0 0 ${cols * 24} ${rows * 14 + 12}`}
-      className="h-[150px] w-full sm:h-[200px]"
+      className="h-[155px] w-full sm:h-[210px]"
       preserveAspectRatio="xMidYMax slice"
       aria-hidden="true"
     >
@@ -109,7 +111,14 @@ function DotMatrixHorizon() {
           height={cell.h}
           rx="1"
           fill="#FFFFFF"
-          fillOpacity={cell.opacity}
+          className="animate-dot-pulse"
+          style={
+            {
+              animationDelay: cell.delay,
+              "--dot-min": Math.max(0.12, cell.opacity * 0.45),
+              "--dot-max": cell.opacity,
+            } as React.CSSProperties
+          }
         />
       ))}
     </svg>
@@ -405,14 +414,17 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
       )}
 
       <main id="main-content" className="relative z-10">
-        {/* === 1. TRADERS HUB HERO (CLEAN 1440x900 FRAMING + DOT-MATRIX HORIZON) === */}
-        <section className="relative overflow-hidden border-b border-white/[0.08] pt-28 sm:pt-36">
-          <div className="mx-auto max-w-[1240px] px-4">
+        {/* === 1. FULL-VIEWPORT HERO ON MOBILE & DESKTOP (100dvh) + ANIMATED DOT-MATRIX HORIZON === */}
+        <section className="relative flex min-h-dvh flex-col justify-between overflow-hidden border-b border-white/[0.08] pt-24 sm:pt-32">
+          <div className="mx-auto flex w-full max-w-[1240px] flex-1 flex-col justify-center px-4 py-6 sm:py-8">
             <div className="mx-auto max-w-[740px] text-center">
-              <div className="animate-pro-rise mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium text-[#d4d4d8]">
+              <div className="animate-pro-rise mb-5 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium text-[#d4d4d8]">
                 <BarChart2 className="h-3.5 w-3.5 text-white" />
                 <span>{liveSynced ? "Live on Gno.land onyx-1" : "On-Chain CLOB · Gno.land"}</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22c55e] opacity-75" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[#22c55e]" />
+                </span>
               </div>
 
               <h1 className="animate-pro-rise delay-75 text-4xl font-semibold tracking-tight leading-[1.06] text-white sm:text-6xl [text-wrap:balance]">
@@ -424,30 +436,32 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 VolGuard Go Hooks, and zero-dust vaults.
               </p>
 
-              <div className="animate-pro-rise delay-220 mt-8 flex flex-wrap items-center justify-center gap-3">
+              <div className="animate-pro-rise delay-220 mt-7 flex flex-wrap items-center justify-center gap-3">
                 <button
                   onClick={() => onLaunchTerminal()}
-                  className="pro-btn-white inline-flex items-center gap-2 px-6 py-3 text-xs font-semibold"
+                  className="pro-btn-white group inline-flex items-center gap-2 px-6 py-3 text-xs font-semibold"
                 >
-                  Open Trading Terminal <ArrowRight className="h-3.5 w-3.5" />
+                  Open Trading Terminal{" "}
+                  <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </button>
                 <a
                   href="#markets"
-                  className="pro-btn-outline inline-flex items-center gap-1.5 px-6 py-3 text-xs font-medium text-white"
+                  className="pro-btn-outline group inline-flex items-center gap-1.5 px-6 py-3 text-xs font-medium text-white"
                 >
-                  Explore Markets <ArrowUpRight className="h-3.5 w-3.5" />
+                  Explore Markets{" "}
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </a>
               </div>
 
               {/* Floating Live Telemetry Strip */}
-              <div className="animate-pro-rise delay-300 mt-8 flex flex-wrap items-center justify-center gap-2.5 text-[11px]">
+              <div className="animate-pro-rise delay-300 mt-7 flex flex-wrap items-center justify-center gap-2.5 text-[11px]">
                 {markets.slice(0, 2).map((m) => {
                   const dec = m.id === "kBTC-kUSD" ? 2 : 4;
                   return (
                     <button
                       key={m.id}
                       onClick={() => onLaunchTerminal(m.id)}
-                      className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1.5 text-[#d4d4d8] transition hover:border-white/30 hover:text-white"
+                      className="inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1.5 text-[#d4d4d8] transition duration-200 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/[0.08] hover:text-white"
                     >
                       <span className="font-semibold text-white">{m.id}</span>
                       <span className="font-mono-num text-[#a1a1aa]">${fmtScaled(m.lastPrice, dec)}</span>
@@ -461,10 +475,19 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 </div>
               </div>
             </div>
+          </div>
 
-            <div className="relative mt-12 sm:mt-16">
-              <DotMatrixHorizon />
-            </div>
+          {/* Bottom-Anchored Animated Dot-Matrix Horizon + Subtle Scroll Cue */}
+          <div className="relative mx-auto w-full max-w-[1240px] px-4">
+            <DotMatrixHorizon />
+            <a
+              href="#overview"
+              aria-label="Scroll to overview"
+              className="animate-scroll-cue absolute bottom-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#08080a]/80 px-3 py-1 text-[10px] font-medium tracking-wider text-[#a1a1aa] uppercase backdrop-blur-md transition hover:border-white/40 hover:text-white"
+            >
+              <span>Explore</span>
+              <ChevronDown className="h-3 w-3" />
+            </a>
           </div>
         </section>
 
@@ -489,7 +512,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
             </RevealSection>
 
             <div className="mt-12 grid gap-5 lg:grid-cols-3">
-              <RevealSection>
+              <RevealSection delayMs={0}>
                 <div className="pro-card-light flex h-full flex-col justify-between p-7">
                   <div>
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#09090b] text-white">
@@ -515,7 +538,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 </div>
               </RevealSection>
 
-              <RevealSection>
+              <RevealSection delayMs={90}>
                 <div className="pro-card-light flex h-full flex-col justify-between p-7">
                   <div>
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#09090b] text-white">
@@ -541,7 +564,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 </div>
               </RevealSection>
 
-              <RevealSection>
+              <RevealSection delayMs={180}>
                 <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-[18px] bg-[#09090b] p-7 text-white">
                   <div className="relative z-10">
                     <div className="text-[11px] font-medium tracking-[0.16em] text-[#9898a0] uppercase">
@@ -737,8 +760,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
               </RevealSection>
 
               <div className="mt-10 grid gap-5 lg:grid-cols-3">
-                {regimeCards.map((card) => (
-                  <RevealSection key={card.title}>
+                {regimeCards.map((card, idx) => (
+                  <RevealSection key={card.title} delayMs={idx * 90}>
                     <div
                       className={`pro-card pro-card-lift flex h-full flex-col justify-between p-6 ${
                         card.highlight ? "border-white/30 bg-[#131317]" : ""
@@ -801,14 +824,33 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 ))}
               </div>
 
-              <div className="mt-16 border-t border-white/[0.08] pt-10">
-                <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-xs font-semibold tracking-[0.18em] text-[#71717a] uppercase">
-                  <span>GnoVM v1.8.1</span>
-                  <span>AVL CLOB</span>
-                  <span>GRC20 Canonical</span>
-                  <span>Adena Wallet</span>
-                  <span>gnoweb SVG</span>
-                  <span>MCP Agent SDK</span>
+              {/* Continuous Monochrome Stack Marquee */}
+              <div
+                className="relative mt-16 overflow-hidden border-t border-white/[0.08] pt-10"
+                style={{
+                  maskImage: "linear-gradient(to right, transparent, black 10%, black 90%, transparent)",
+                  WebkitMaskImage: "linear-gradient(to right, transparent, black 10%, black 90%, transparent)",
+                }}
+              >
+                <div className="animate-marquee gap-12 text-xs font-semibold tracking-[0.18em] text-[#71717a] uppercase">
+                  {[0, 1].map((dup) => (
+                    <div key={dup} className="flex shrink-0 items-center gap-12 pr-12">
+                      <span>GnoVM v1.8.1</span>
+                      <span className="text-white/20">·</span>
+                      <span>AVL CLOB</span>
+                      <span className="text-white/20">·</span>
+                      <span>GRC20 Canonical</span>
+                      <span className="text-white/20">·</span>
+                      <span>Adena Wallet</span>
+                      <span className="text-white/20">·</span>
+                      <span>gnoweb SVG</span>
+                      <span className="text-white/20">·</span>
+                      <span>MCP Agent SDK</span>
+                      <span className="text-white/20">·</span>
+                      <span>VolGuard Go Hooks</span>
+                      <span className="text-white/20">·</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -866,8 +908,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
               </RevealSection>
 
               <div className="grid gap-3.5 sm:grid-cols-2">
-                {deployedContracts.map((c) => (
-                  <RevealSection key={c.name}>
+                {deployedContracts.map((c, idx) => (
+                  <RevealSection key={c.name} delayMs={idx * 55}>
                     <a
                       href={c.url}
                       target="_blank"
