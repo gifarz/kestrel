@@ -35,9 +35,10 @@ $packages = @(
     @{ Rel = "p\kestrel\tickmath"; Pkg = "gno.land/p/$Namespace/kestrel/tickmath" },
     @{ Rel = "p\kestrel\hook";     Pkg = "gno.land/p/$Namespace/kestrel/hook" },
     @{ Rel = "p\kestrel\orderbook";Pkg = "gno.land/p/$Namespace/kestrel/orderbook" },
-    @{ Rel = "r\kestrel\tokens";   Pkg = "gno.land/r/$Namespace/kestrel/tokens" },
-    @{ Rel = "r\kestrel\volhook";  Pkg = "gno.land/r/$Namespace/kestrel/volhook" },
-    @{ Rel = "r\kestrel\dex";      Pkg = "gno.land/r/$Namespace/kestrel/dex" }
+    @{ Rel = "r\kestrel\tokens";      Pkg = "gno.land/r/$Namespace/kestrel/tokens" },
+    @{ Rel = "r\kestrel\volhook";     Pkg = "gno.land/r/$Namespace/kestrel/volhook" },
+    @{ Rel = "r\kestrel\loyaltyhook"; Pkg = "gno.land/r/$Namespace/kestrel/loyaltyhook" },
+    @{ Rel = "r\kestrel\dex";         Pkg = "gno.land/r/$Namespace/kestrel/dex" }
 )
 
 Write-Host "Staging Kestrel contracts under namespace '$Namespace'..." -ForegroundColor Cyan

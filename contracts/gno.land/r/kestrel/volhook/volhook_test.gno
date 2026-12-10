@@ -60,3 +60,49 @@ func TestVolGuardDynamicFeesAndCircuitBreaker(cur realm, t *testing.T) {
 		t.Fatalf("unexpected regime JSON: %s", j)
 	}
 }
+
+func TestVolGuardActiveRegimeAndCalmDecay(cur realm, t *testing.T) {
+	h := Hook()
+	mkt := "DECAY-kUSD"
+
+	// Move ~3% -> EWMA = 300/4 = 75 bps -> ACTIVE regime (15 / 0 bps)
+	h.AfterTrade(cross(cur), hook.TradeContext{MarketID: mkt, TradeID: 1, Price: 1_000_000, BlockHeight: 1})
+	h.AfterTrade(cross(cur), hook.TradeContext{MarketID: mkt, TradeID: 2, Price: 1_030_000, BlockHeight: 2})
+
+	act := h.BeforeOrder(cross(cur), hook.HookContext{
+		MarketID: mkt, Trader: testTrader, Price: 1_030_000, LastPrice: 1_030_000,
+	})
+	if !act.Allow || act.TakerFeeBps != ActiveTakerFeeBps || act.MakerFeeBps != ActiveMakerFeeBps {
+		t.Fatalf("expected ACTIVE fee tier (15 / 0 bps), got %+v", act)
+	}
+
+	// Flat trades decay EWMA back down into CALM (< 50 bps)
+	for i := uint64(3); i <= 10; i++ {
+		h.AfterTrade(cross(cur), hook.TradeContext{MarketID: mkt, TradeID: i, Price: 1_030_000, BlockHeight: int64(i)})
+	}
+	calm := h.BeforeOrder(cross(cur), hook.HookContext{
+		MarketID: mkt, Trader: testTrader, Price: 1_030_000, LastPrice: 1_030_000,
+	})
+	if !calm.Allow || calm.TakerFeeBps != CalmTakerFeeBps || calm.MakerFeeBps != CalmMakerFeeBps {
+		t.Fatalf("expected EWMA decay back to CALM (5 / -2 bps), got %+v", calm)
+	}
+}
+
+func TestVolGuardDownsideCircuitBreakerAndRender(cur realm, t *testing.T) {
+	h := Hook()
+	// -30% below reference price must also be rejected
+	blocked := h.BeforeOrder(cross(cur), hook.HookContext{
+		MarketID:  "DOWN-kUSD",
+		Trader:    testTrader,
+		Side:      hook.SideAsk,
+		Price:     700_000,
+		LastPrice: 1_000_000,
+	})
+	if blocked.Allow {
+		t.Fatal("expected circuit breaker to reject -30% ask outlier")
+	}
+	md := Render("")
+	if !strings.Contains(md, "Kestrel VolGuard Hook Realm") || !strings.Contains(md, "TEST-kUSD") {
+		t.Fatalf("unexpected volhook Render markdown: %s", md)
+	}
+}

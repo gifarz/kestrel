@@ -174,7 +174,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   }, [liveClient, previewMarketId]);
 
   const activeMarket = markets.find((m) => m.id === previewMarketId) || markets[0];
-  const priceDec = previewMarketId === "kBTC-kUSD" ? 2 : 4;
+  const priceDec = previewMarketId === "kBTC-kUSD" ? 2 : previewMarketId === "GNOT-kBTC" ? 6 : 4;
 
   const navLinks = [
     { href: "#home", label: "Home", active: true },
@@ -291,6 +291,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   const deployedContracts = [
     { name: "r/kestrel/dex", kind: "Realm", block: "#1700913", desc: "Multi-market CLOB, vault escrow, atomic grids, gnoweb SVG", url: `${ONYX_BASE}/dex` },
     { name: "r/kestrel/volhook", kind: "Realm", block: "#1700758", desc: "EWMA volatility dynamic fees & ±25% circuit breaker", url: `${ONYX_BASE}/volhook` },
+    { name: "r/kestrel/loyaltyhook", kind: "Realm", block: "#1745613", desc: "On-chain VIP volume-tier fees (-6 bps rebate) & leaderboard", url: `${ONYX_BASE}/loyaltyhook` },
+    { name: "r/kestrel/hookfactory", kind: "Realm", block: "#1745667", desc: "3-way cross-realm permissionless Hook-Market Factory", url: `${ONYX_BASE}/hookfactory` },
     { name: "r/kestrel/tokens", kind: "Realm", block: "#1700756", desc: "kUSD & kBTC canonical GRC20 faucet realm", url: `${ONYX_BASE}/tokens` },
     { name: "p/kestrel/orderbook", kind: "Package", block: "#1700755", desc: "O(log N) AVL book engine & p/nt/svg depth renderer", url: `${ONYX_PKG_BASE}/orderbook` },
     { name: "p/kestrel/hook", kind: "Package", block: "#1700747", desc: "Typed cross-realm Go MarketHook interface", url: `${ONYX_PKG_BASE}/hook` },
@@ -527,7 +529,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     </p>
                   </div>
                   <div className="mt-7 flex items-center justify-between border-t border-black/[0.08] pt-5">
-                    <span className="font-mono-num text-xs font-medium text-[#52525b]">10 / 10 GnoVM Tests</span>
+                    <span className="font-mono-num text-xs font-medium text-[#52525b]">26 / 26 GnoVM Tests</span>
                     <button
                       onClick={() => onLaunchTerminal()}
                       className="pro-btn-black inline-flex items-center gap-1.5 px-4 py-2 text-xs"
@@ -572,12 +574,12 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     </div>
                     <div className="font-mono-num mt-3 text-5xl font-semibold tracking-tight text-white">100%</div>
                     <p className="mt-2.5 text-sm leading-relaxed text-[#a1a1aa]">
-                      On-chain verified vault accounting across 6 live onyx-1 packages &amp; realms with native gnoweb
+                      On-chain verified vault accounting across 8 live onyx-1 packages &amp; realms with native gnoweb
                       SVG depth rendering.
                     </p>
                   </div>
                   <div className="relative z-10 mt-7 flex items-center justify-between border-t border-white/[0.12] pt-5">
-                    <span className="font-mono-num text-xs text-[#a1a1aa]">6 Live Realms</span>
+                    <span className="font-mono-num text-xs text-[#a1a1aa]">8 Live Realms &amp; Pkgs</span>
                     <button
                       onClick={() => onLaunchTerminal()}
                       className="pro-btn-white inline-flex items-center gap-1.5 px-4 py-2 text-xs"
@@ -604,8 +606,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     Real-Time onyx-1 Market Feed
                   </h2>
                 </div>
-                <div className="flex items-center gap-2">
-                  {["GNOT-kUSD", "kBTC-kUSD"].map((id) => (
+                <div className="flex flex-wrap items-center gap-2">
+                  {["GNOT-kUSD", "kBTC-kUSD", "GNOT-kBTC"].map((id) => (
                     <button
                       key={id}
                       onClick={() => setPreviewMarketId(id)}

@@ -58,7 +58,8 @@ export class KestrelSimEngine {
 
   constructor() {
     this.seedMarket("GNOT-kUSD", "ugnot", "kUSD", 1_000, 100_000, 2_000_000, 12_000, 18_000_000);
-    this.seedMarket("kBTC-kUSD", "kBTC", "kUSD", 1_000_000, 1_000, 92_500_000_000, 120_000_000, 80_000);
+    this.seedMarket("kBTC-kUSD", "kBTC", "kUSD", 1_000_000, 1_000, 46_000_000_000, 65_000_000, 80_000);
+    this.seedMarket("GNOT-kBTC", "ugnot", "kBTC", 1, 1_000_000, 43, 1, 12_000_000);
   }
 
   get traderAddress(): string {
@@ -163,9 +164,12 @@ export class KestrelSimEngine {
         quoteAsset: m.quoteAsset,
         tickSize: m.tickSize,
         minQty: m.minQty,
-        makerFeeBps: m.volState.makerFeeBps,
-        takerFeeBps: m.volState.takerFeeBps,
-        hookName: "VolGuard Dynamic-Fee & Circuit-Breaker Hook (v1)",
+        makerFeeBps: m.id === "GNOT-kBTC" ? -2 : m.volState.makerFeeBps,
+        takerFeeBps: m.id === "GNOT-kBTC" ? 7 : m.volState.takerFeeBps,
+        hookName:
+          m.id === "GNOT-kBTC"
+            ? "LoyaltyVIP Volume-Tier Fee & Band Guard Hook (v1)"
+            : "VolGuard Dynamic-Fee & Circuit-Breaker Hook (v1)",
         bestBid: ob.bestBid,
         bestAsk: ob.bestAsk,
         midPrice: ob.midPrice,

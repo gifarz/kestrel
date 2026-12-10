@@ -11,6 +11,8 @@
 | :--- | :--- | :--- |
 | **Kestrel DEX (Core CLOB)** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex` | [View Live SVG Depth & Markets](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) |
 | **VolGuard Hook Realm** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook` | [View Live Volatility Regime](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook) |
+| **LoyaltyVIP Hook Realm** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook` | [View Live VIP Leaderboard](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook) |
+| **Hook-Market Factory** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory` | [View 3-Way Cross-Realm Factory](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory) |
 | **Testnet GRC20 Faucet** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens` | [View kUSD / kBTC Supply](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens) |
 | **Orderbook Engine (`/p/`)** | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook` | [Inspect Pure Package](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook) |
 | **Hook Interface (`/p/`)** | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook` | [Inspect Interface](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook) |
@@ -58,11 +60,12 @@ scripts/             # One-command onyx-1 deployment script (deploy-onyx.ps1)
 
 ## Verified Gno v1.8.1 Test Suite
 
-All packages and cross-realm integration tests compile and pass under `gno v1.8.1`:
-- `p/kestrel/tickmath`: 4/4 tests passing (tick alignment, overflow-safe `CalcQuoteCost`/`CalcQuoteCostCeil`, negative maker rebates, AVL key ordering)
-- `p/kestrel/orderbook`: 3/3 tests passing (strict price-time FIFO, partial fills, Post-Only, IOC, FOK, Self-Trade Prevention, TWAP, SVG depth render)
-- `r/kestrel/volhook`: 1/1 test passing (EWMA Calm -> Volatile dynamic fee transitions + 25% circuit breaker)
-- `r/kestrel/dex`: 2/2 integration tests passing (Faucet -> Approve -> DepositGNOT/DepositToken -> Partial Fill -> Cross-Realm VolGuard Hook -> Maker Rebate -> Cancel -> Exact Solvency Check -> Single-TX 6-Level Grid -> JSON & SVG Render)
+All packages and cross-realm integration tests compile and pass under `gno v1.8.1` (**26/26 tests passing**):
+- `p/kestrel/tickmath`: **7/7 tests passing** (tick alignment, overflow-safe `CalcQuoteCost`/`CalcQuoteCostCeil`, 200-pair ceil invariant grid, negative maker rebates, AVL key ordering, invalid input guards)
+- `p/kestrel/orderbook`: **7/7 tests passing** (strict price-time FIFO, multi-level price improvement sweep, cancel-middle FIFO preservation, Post-Only, IOC, FOK exact-fill & rollback, Self-Trade Prevention, ring-buffer bound, TWAP, SVG depth render)
+- `r/kestrel/volhook`: **3/3 tests passing** (EWMA Calm → Active → Volatile transitions, calm decay, upside/downside ±25% circuit breaker & gnoweb render)
+- `r/kestrel/loyaltyhook`: **4/4 tests passing** (Bronze → Silver → Gold → Diamond VIP fee tiers up to -6 bps maker rebate, ±20% fat-finger band guard, JSON telemetry & gnoweb leaderboard)
+- `r/kestrel/dex`: **5/5 integration tests passing** (Full lifecycle, Single-TX Grid + SVG Render, **Multi-Hook Cross-Realm Composability (`volhook` + `loyaltyhook` simultaneously)**, Self-Trade Prevention + Withdraw Solvency, and a **60-operation Property-Based Zero-Dust Solvency Fuzz Test**)
 
 ---
 

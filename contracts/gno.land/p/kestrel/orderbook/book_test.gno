@@ -110,3 +110,90 @@ func TestTWAPAndSVGDepthRender(t *testing.T) {
 		t.Fatalf("unexpected SVG markdown prefix: %s", svgOut[:40])
 	}
 }
+
+func TestMultiLevelSweepAndPriceImprovement(t *testing.T) {
+	book := NewBook(1_000, 100_000)
+	_, _ = book.PlaceLimit(alice, SideAsk, 2_010_000, 1_000_000, TIFGTC, 1)
+	_, _ = book.PlaceLimit(carol, SideAsk, 2_020_000, 1_000_000, TIFGTC, 2)
+	_, _ = book.PlaceLimit(alice, SideAsk, 2_050_000, 2_000_000, TIFGTC, 3)
+
+	// Bob bids 2.5 at 2.050 -> must fill 2.010, 2.020, then 0.5 @ 2.050 (strict price improvement)
+	res, err := book.PlaceLimit(bob, SideBid, 2_050_000, 2_500_000, TIFGTC, 4)
+	if err != nil {
+		t.Fatalf("sweep failed: %v", err)
+	}
+	if len(res.Fills) != 3 {
+		t.Fatalf("expected 3 fills across 3 levels, got %d", len(res.Fills))
+	}
+	if res.Fills[0].Price != 2_010_000 || res.Fills[1].Price != 2_020_000 || res.Fills[2].Price != 2_050_000 {
+		t.Fatalf("unexpected sweep fill prices: %+v", res.Fills)
+	}
+	if book.BestAsk() != 2_050_000 {
+		t.Fatalf("expected remaining best ask 2_050_000, got %d", book.BestAsk())
+	}
+}
+
+func TestCancelMiddlePreservesFIFOQueue(t *testing.T) {
+	book := NewBook(1_000, 100_000)
+	r1, _ := book.PlaceLimit(alice, SideBid, 1_900_000, 1_000_000, TIFGTC, 1)
+	r2, _ := book.PlaceLimit(bob, SideBid, 1_900_000, 1_000_000, TIFGTC, 2)
+	r3, _ := book.PlaceLimit(carol, SideBid, 1_900_000, 1_000_000, TIFGTC, 3)
+
+	// Cancel middle order (Bob); Alice must remain ahead of Carol
+	if _, err := book.Cancel(bob, r2.OrderID, 3); err != nil {
+		t.Fatalf("cancel middle failed: %v", err)
+	}
+	if book.GetOrder(r2.OrderID) != nil {
+		t.Fatal("cancelled order still present")
+	}
+
+	// External sell of 1.2 against 1.900 -> fills Alice (1.0) first, then Carol (0.2)
+	sellRes, err := book.PlaceLimit(bob, SideAsk, 1_900_000, 1_200_000, TIFIOC, 4)
+	if err != nil {
+		t.Fatalf("sell failed: %v", err)
+	}
+	if len(sellRes.Fills) != 2 || sellRes.Fills[0].Maker != alice || sellRes.Fills[1].Maker != carol {
+		t.Fatalf("FIFO order broken after middle cancel: %+v", sellRes.Fills)
+	}
+	if book.GetOrder(r1.OrderID) != nil {
+		t.Fatal("expected alice order fully filled")
+	}
+	if rem := book.GetOrder(r3.OrderID); rem == nil || rem.Remaining != 800_000 {
+		t.Fatalf("expected carol remaining 800_000, got %+v", rem)
+	}
+}
+
+func TestFOKExactFillAndValidationErrors(t *testing.T) {
+	book := NewBook(1_000, 100_000)
+	if _, err := book.PlaceLimit(alice, SideBid, 1_000_500, 1_000_000, TIFGTC, 1); err == nil {
+		t.Fatal("expected invalid tick error")
+	}
+	if _, err := book.PlaceLimit(alice, SideBid, 1_000_000, 50_000, TIFGTC, 1); err == nil {
+		t.Fatal("expected below minQty error")
+	}
+
+	_, _ = book.PlaceLimit(alice, SideAsk, 2_000_000, 1_000_000, TIFGTC, 2)
+	_, _ = book.PlaceLimit(carol, SideAsk, 2_005_000, 1_000_000, TIFGTC, 3)
+
+	// FOK for exact 2.0 across 2 levels must succeed completely
+	res, err := book.PlaceLimit(bob, SideBid, 2_005_000, 2_000_000, TIFFOK, 4)
+	if err != nil {
+		t.Fatalf("expected FOK exact fill to succeed, got %v", err)
+	}
+	if res.FilledBase != 2_000_000 || res.Resting || book.Stats().OpenOrders != 0 {
+		t.Fatalf("unexpected FOK exact fill state: %+v", res)
+	}
+}
+
+func TestRecentTradesRingBufferBound(t *testing.T) {
+	book := NewBook(1_000, 100_000)
+	for i := int64(0); i < 140; i++ {
+		px := 2_000_000 + (i%5)*1_000
+		_, _ = book.PlaceLimit(alice, SideAsk, px, 200_000, TIFGTC, i+1)
+		_, _ = book.PlaceLimit(bob, SideBid, px, 200_000, TIFIOC, i+1)
+	}
+	recent := book.GetRecentTrades(200)
+	if len(recent) != MaxRecentTrades {
+		t.Fatalf("expected ring buffer capped at %d, got %d", MaxRecentTrades, len(recent))
+	}
+}

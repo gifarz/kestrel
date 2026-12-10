@@ -16,6 +16,10 @@ import {
   Activity,
   Bot,
   Command,
+  Check,
+  BookOpen,
+  SlidersHorizontal,
+  Layers,
 } from "lucide-react";
 import { KestrelLogo } from "./KestrelLogo";
 import { PriceChart } from "./PriceChart";
@@ -49,6 +53,7 @@ interface TerminalViewProps {
 
 type ChartMode = "candles" | "depth";
 type BottomTab = "orders" | "balances" | "fills" | "hook" | "copilot";
+type MobilePane = "chart" | "book" | "trade" | "account";
 
 interface ToastState {
   kind: "ok" | "err";
@@ -77,6 +82,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [marketMenuOpen, setMarketMenuOpen] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>("candles");
   const [bottomTab, setBottomTab] = useState<BottomTab>("orders");
+  const [mobilePane, setMobilePane] = useState<MobilePane>("chart");
+  const [missionDismissed, setMissionDismissed] = useState(false);
+  const [mission, setMission] = useState({ grid: false, flow: false, fill: false, proof: false });
   const [selectedPrice, setSelectedPrice] = useState<number | null>(null);
   const [gridPreset, setGridPreset] = useState<GridPreset | null>(null);
   const [vaultOpen, setVaultOpen] = useState(false);
@@ -214,6 +222,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         setUserState(sim.getUserState());
         setVolRegime(sim.getVolRegime(activeMarketId));
         if (evt.filledUser) {
+          setMission((m) => ({ ...m, fill: true }));
           showToast("ok", evt.summary);
         }
       }
@@ -222,7 +231,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   }, [mode, liveFlow, sim, activeMarketId, showToast]);
 
   const activeMarket = markets.find((m) => m.id === activeMarketId) || markets[0];
-  const priceDecimals = activeMarketId === "kBTC-kUSD" ? 2 : 4;
+  const priceDecimals = activeMarketId === "kBTC-kUSD" ? 2 : activeMarketId === "GNOT-kBTC" ? 6 : 4;
 
   const switchToSandbox = useCallback(() => {
     setMode("sim");
@@ -288,7 +297,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const handlePlaceGrid = (lowerScaled: number, upperScaled: number, levels: number, qtyScaled: number) =>
     runAction(async () => {
       if (mode === "sim") {
-        return sim.placeGrid(activeMarketId, lowerScaled, upperScaled, levels, qtyScaled);
+        const res = sim.placeGrid(activeMarketId, lowerScaled, upperScaled, levels, qtyScaled);
+        setMission((m) => ({ ...m, grid: true }));
+        return res;
       }
       if (!adenaConnected) throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
       await liveClient.placeGrid(walletAddr, activeMarketId, lowerScaled, upperScaled, levels, qtyScaled);
@@ -393,6 +404,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               onClick={() => {
                 setMarketMenuOpen(false);
                 setProofOpen(true);
+                setMission((m) => ({ ...m, proof: true }));
               }}
               className="inline-flex items-center gap-1 text-[#8e8e96] transition hover:text-white"
             >
@@ -429,6 +441,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               onClick={() => {
                 const next = !liveFlow;
                 setLiveFlow(next);
+                if (next) setMission((m) => ({ ...m, flow: true }));
                 showToast(
                   "ok",
                   next
@@ -516,7 +529,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           {marketMenuOpen && (
             <div className="absolute left-0 mt-1.5 w-56 rounded-lg border border-white/[0.12] bg-[#111114] p-1.5 shadow-2xl">
               {markets.map((m) => {
-                const dec = m.id === "kBTC-kUSD" ? 2 : 4;
+                const dec = m.id === "kBTC-kUSD" ? 2 : m.id === "GNOT-kBTC" ? 6 : 4;
                 return (
                   <button
                     key={m.id}
@@ -567,22 +580,104 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           </div>
         </div>
         <div className="hidden sm:block">
-          <div className="text-[10px] text-[#71717a]">VolGuard Hook</div>
+          <div className="text-[10px] text-[#71717a]">Attached Hook Realm</div>
           <div className="font-mono-num flex items-center gap-1.5">
-            <span className="text-white">{volRegime.regime}</span>
+            <span className="text-white">
+              {activeMarket.hookName.includes("Loyalty") ? "LoyaltyVIP" : `VolGuard · ${volRegime.regime}`}
+            </span>
             <span className="text-[#8e8e96]">
-              ({volRegime.takerFeeBps} / {volRegime.makerFeeBps} bps)
+              ({activeMarket.hookName.includes("Loyalty") ? `${activeMarket.takerFeeBps} / ${activeMarket.makerFeeBps}` : `${volRegime.takerFeeBps} / ${volRegime.makerFeeBps}`} bps)
             </span>
           </div>
         </div>
       </div>
 
-      {/* === 3. EDGE-TO-EDGE 1PX HAIRLINE-DIVIDED 3-COLUMN WORKSTATION (LOCKED 100DVH ON DESKTOP) === */}
-      <main className="grid min-h-0 flex-1 grid-cols-1 gap-[1px] bg-white/[0.08] lg:grid-cols-12">
+      {/* === INTERACTIVE 4-STEP SANDBOX DEMO MISSION BAR === */}
+      {mode === "sim" && !missionDismissed && (
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#101014] px-3 py-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded bg-white/[0.08] px-2 py-0.5 font-mono-num text-[10px] font-semibold text-white">
+              <Sparkles className="h-2.5 w-2.5" /> SANDBOX DEMO
+            </span>
+            {[
+              {
+                key: "grid",
+                done: mission.grid,
+                label: "1. Deploy AI Grid",
+                onClick: () => {
+                  setBottomTab("copilot");
+                  setMobilePane("account");
+                },
+              },
+              {
+                key: "flow",
+                done: mission.flow,
+                label: "2. Enable Live Flow",
+                onClick: () => {
+                  setLiveFlow(true);
+                  setMission((m) => ({ ...m, flow: true }));
+                  showToast("ok", "Live Market Flow ON — watch bots fill your resting orders");
+                },
+              },
+              {
+                key: "fill",
+                done: mission.fill,
+                label: "3. Watch Fill + Rebate",
+                onClick: () => {
+                  setBottomTab("fills");
+                  setMobilePane("account");
+                },
+              },
+              {
+                key: "proof",
+                done: mission.proof,
+                label: "4. Verify On-Chain Proof",
+                onClick: () => {
+                  setProofOpen(true);
+                  setMission((m) => ({ ...m, proof: true }));
+                },
+              },
+            ].map((step) => (
+              <button
+                key={step.key}
+                type="button"
+                onClick={step.onClick}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] transition ${
+                  step.done
+                    ? "border-[#22c55e]/40 bg-[#22c55e]/12 text-[#22c55e]"
+                    : "border-white/[0.1] bg-white/[0.03] text-[#d4d4d8] hover:border-white/30 hover:text-white"
+                }`}
+              >
+                {step.done && <Check className="h-2.5 w-2.5" />}
+                <span>{step.label}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            aria-label="Dismiss sandbox mission"
+            onClick={() => setMissionDismissed(true)}
+            className="rounded p-0.5 text-[#71717a] hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* === 3. EDGE-TO-EDGE 1PX HAIRLINE-DIVIDED 3-COLUMN WORKSTATION (LOCKED 100DVH ON DESKTOP, TABBED ON MOBILE) === */}
+      <main className="grid min-h-0 flex-1 grid-cols-1 gap-[1px] bg-white/[0.08] pb-12 lg:grid-cols-12 lg:pb-0">
         {/* LEFT COLUMN (Interactive Chart + Scrollable Bottom Blotter) */}
-        <div className="flex min-h-0 flex-col gap-[1px] bg-white/[0.08] lg:col-span-7">
+        <div
+          className={`min-h-0 flex-col gap-[1px] bg-white/[0.08] lg:col-span-7 lg:flex ${
+            mobilePane === "chart" || mobilePane === "account" ? "flex" : "hidden"
+          }`}
+        >
           {/* Chart Container */}
-          <div className="flex h-[340px] shrink-0 flex-col bg-[#0b0b0d] lg:h-[58%]">
+          <div
+            className={`h-[420px] shrink-0 flex-col bg-[#0b0b0d] lg:flex lg:h-[58%] ${
+              mobilePane === "chart" ? "flex" : "hidden"
+            }`}
+          >
             <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-3 py-1.5 text-[11px]">
               <div className="flex items-center gap-3 font-medium">
                 <button
@@ -624,7 +719,11 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           </div>
 
           {/* Bottom Tabbed Account Panel (Internal Scroll — Always Visible Above the Fold) */}
-          <div className="flex min-h-[220px] flex-1 flex-col bg-[#0b0b0d] lg:min-h-0">
+          <div
+            className={`min-h-[340px] flex-1 flex-col bg-[#0b0b0d] lg:flex lg:min-h-0 ${
+              mobilePane === "account" ? "flex" : "hidden"
+            }`}
+          >
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] px-3 text-[11px] font-medium">
               <div className="flex items-center gap-5">
                 {(
@@ -811,18 +910,29 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
 
         {/* MIDDLE COLUMN (Order Book / Trades) */}
-        <div className="min-h-[420px] lg:col-span-2 lg:min-h-0">
+        <div
+          className={`min-h-[460px] lg:col-span-2 lg:block lg:min-h-0 ${
+            mobilePane === "book" ? "block" : "hidden"
+          }`}
+        >
           <OrderbookPanel
             market={activeMarket}
             orderbook={orderbook}
             trades={trades}
             priceDecimals={priceDecimals}
-            onSelectPrice={(p) => setSelectedPrice(p)}
+            onSelectPrice={(p) => {
+              setSelectedPrice(p);
+              setMobilePane("trade");
+            }}
           />
         </div>
 
         {/* RIGHT COLUMN (Order Entry Ticket + Anchored Vault Equity) */}
-        <div className="min-h-[480px] lg:col-span-3 lg:min-h-0">
+        <div
+          className={`min-h-[500px] lg:col-span-3 lg:block lg:min-h-0 ${
+            mobilePane === "trade" ? "block" : "hidden"
+          }`}
+        >
           <OrderTicket
             market={activeMarket}
             orderbook={orderbook}
@@ -877,8 +987,35 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
       )}
 
-      {/* === 4. COMPACT 26PX BOTTOM STATUS BAR === */}
-      <footer className="flex h-6 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#09090b] px-3 font-mono-num text-[10px] text-[#71717a]">
+      {/* === MOBILE-NATIVE BOTTOM TAB BAR (< lg screens) === */}
+      <nav
+        aria-label="Mobile terminal navigation"
+        className="fixed right-0 bottom-0 left-0 z-40 grid h-12 grid-cols-4 border-t border-white/[0.1] bg-[#09090b]/95 text-[10.5px] font-medium backdrop-blur-xl lg:hidden"
+      >
+        {(
+          [
+            ["chart", "Chart", CandlestickChart],
+            ["book", "Book", BookOpen],
+            ["trade", "Trade", SlidersHorizontal],
+            ["account", "Account", Layers],
+          ] as const
+        ).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setMobilePane(key)}
+            className={`flex flex-col items-center justify-center gap-0.5 transition ${
+              mobilePane === key ? "text-white" : "text-[#71717a]"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {/* === 4. COMPACT 26PX BOTTOM STATUS BAR (DESKTOP) === */}
+      <footer className="hidden h-6 shrink-0 items-center justify-between border-t border-white/[0.08] bg-[#09090b] px-3 font-mono-num text-[10px] text-[#71717a] lg:flex">
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5 text-[#22c55e]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />

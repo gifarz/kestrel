@@ -77,3 +77,59 @@ func TestPriceKeysAndFormatting(t *testing.T) {
 		t.Fatalf("expected ~99 bps spread, got %d", spread)
 	}
 }
+
+func TestInvalidInputsRejected(t *testing.T) {
+	if ValidateTick(0, 1_000) || ValidateTick(-500, 1_000) || ValidateTick(1_000, 0) {
+		t.Fatal("expected non-positive tick or price to fail validation")
+	}
+	if _, err := AlignPriceToTick(0, 1_000, false); err == nil {
+		t.Fatal("expected error for zero price alignment")
+	}
+	if _, err := AlignPriceToTick(1_000, -10, true); err == nil {
+		t.Fatal("expected error for negative tick alignment")
+	}
+	if _, err := CalcQuoteCost(0, 1_000_000); err == nil {
+		t.Fatal("expected error for zero price quote cost")
+	}
+	if _, err := CalcQuoteCost(1_000_000, -1); err == nil {
+		t.Fatal("expected error for negative qty quote cost")
+	}
+	if _, err := CalcFeeBps(1_000_000, MinMakerRebateBps-1); err == nil {
+		t.Fatal("expected error for rebate below MinMakerRebateBps")
+	}
+}
+
+func TestCalcQuoteCostCeilInvariantAcrossGrid(t *testing.T) {
+	// Property check: CalcQuoteCostCeil >= CalcQuoteCost and diff <= 1 across 200 pairs
+	for i := int64(1); i <= 20; i++ {
+		for j := int64(1); j <= 10; j++ {
+			px := i*137_113 + 7
+			qty := j*91_331 + 13
+			fl, err1 := CalcQuoteCost(px, qty)
+			cl, err2 := CalcQuoteCostCeil(px, qty)
+			if err1 != nil || err2 != nil {
+				t.Fatalf("unexpected error for px=%d qty=%d: %v %v", px, qty, err1, err2)
+			}
+			if cl < fl || cl-fl > 1 {
+				t.Fatalf("ceil invariant violated: px=%d qty=%d fl=%d cl=%d", px, qty, fl, cl)
+			}
+		}
+	}
+}
+
+func TestZeroQtyAndSpreadEdgeCases(t *testing.T) {
+	c, err := CalcQuoteCost(46_000_000_000, 0)
+	if err != nil || c != 0 {
+		t.Fatalf("expected 0 cost for 0 qty, got %d err=%v", c, err)
+	}
+	cc, err := CalcQuoteCostCeil(46_000_000_000, 0)
+	if err != nil || cc != 0 {
+		t.Fatalf("expected 0 ceil cost for 0 qty, got %d err=%v", cc, err)
+	}
+	if sp := CalcSpreadBps(0, 1_000_000); sp != 0 {
+		t.Fatalf("expected 0 spread when bid is 0, got %d", sp)
+	}
+	if sp := CalcSpreadBps(2_000_000, 1_000_000); sp != 0 {
+		t.Fatalf("expected 0 spread when crossed, got %d", sp)
+	}
+}

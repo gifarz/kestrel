@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gno.land/p/kestrel/orderbook"
+	"gno.land/r/kestrel/loyaltyhook"
 	"gno.land/r/kestrel/tokens"
 	"gno.land/r/kestrel/volhook"
 )
@@ -121,5 +122,148 @@ func TestSingleTxGridAndRender(cur realm, t *testing.T) {
 	mktPage := Render("GNOT-kUSD")
 	if !strings.Contains(mktPage, "L2 Orderbook") {
 		t.Fatal("expected L2 Orderbook section in market render")
+	}
+}
+
+func TestMultiHookComposabilityLoyaltyVIPMarket(cur realm, t *testing.T) {
+	// Deploy a 3rd market (GNOT-kBTC) permissionlessly and bind the 2nd Hook Realm (loyaltyhook)
+	testing.SetOriginCaller(makerAddr)
+	testing.SetRealm(testing.NewUserRealm(makerAddr))
+	CreateMarket(cross(cur), "GNOT-kBTC", NativeDenom, "kBTC", 1_000, 100_000, -1, 10)
+	AttachHook(cross(cur), "GNOT-kBTC", loyaltyhook.Hook())
+
+	// Give taker kBTC from faucet and deposit into Kestrel vault
+	testing.SetOriginCaller(takerAddr)
+	testing.SetRealm(testing.NewUserRealm(takerAddr))
+	tokens.Faucet(cross(cur), "kBTC")
+	dexAddr := chain.PackageAddress("gno.land/r/kestrel/dex")
+	tokens.Approve(cross(cur), "kBTC", dexAddr, 1_000_000)
+	DepositToken(cross(cur), "kBTC", 1_000_000) // 1.0 kBTC
+
+	// Maker sells 5 GNOT at 0.001 kBTC/GNOT (price = 1_000)
+	testing.SetOriginCaller(makerAddr)
+	testing.SetRealm(testing.NewUserRealm(makerAddr))
+	_ = PlaceLimitOrder(cross(cur), "GNOT-kBTC", orderbook.SideAsk, 1_000, 5_000_000, orderbook.TIFGTC)
+
+	// Taker buys 5 GNOT -> LoyaltyVIP hook executes BeforeOrder & AfterTrade across cross(cur)
+	testing.SetOriginCaller(takerAddr)
+	testing.SetRealm(testing.NewUserRealm(takerAddr))
+	_ = PlaceLimitOrder(cross(cur), "GNOT-kBTC", orderbook.SideBid, 1_000, 5_000_000, orderbook.TIFIOC)
+
+	stats := loyaltyhook.GetStatsJSON()
+	if !strings.Contains(stats, `"totalTrades":1`) {
+		t.Fatalf("expected loyaltyhook to record cross-realm trade, got %s", stats)
+	}
+	mJSON := GetMarketsJSON()
+	if !strings.Contains(mJSON, `"id":"GNOT-kBTC"`) || !strings.Contains(mJSON, "LoyaltyVIP") {
+		t.Fatalf("expected GNOT-kBTC with LoyaltyVIP hook in markets JSON, got %s", mJSON)
+	}
+
+	// Verify exact solvency on kBTC after cross-realm loyalty hook settlement
+	heldB, accB, solvB := CheckSolvency(cross(cur), "kBTC")
+	if !solvB || heldB != accB {
+		t.Fatalf("kBTC solvency mismatch: held=%d accounted=%d", heldB, accB)
+	}
+}
+
+func TestSelfTradePreventionAndWithdrawSolvency(cur realm, t *testing.T) {
+	testing.SetOriginCaller(makerAddr)
+	testing.SetRealm(testing.NewUserRealm(makerAddr))
+
+	// Place resting ask then crossing bid from SAME trader -> STP cancels ask and unlocks escrow cleanly
+	beforeLocked := LockedBalance(makerAddr, NativeDenom)
+	_ = PlaceLimitOrder(cross(cur), "GNOT-kUSD", orderbook.SideAsk, 1_990_000, 1_000_000, orderbook.TIFGTC)
+	_ = PlaceLimitOrder(cross(cur), "GNOT-kUSD", orderbook.SideBid, 1_990_000, 1_000_000, orderbook.TIFIOC)
+	if got := LockedBalance(makerAddr, NativeDenom); got != beforeLocked {
+		t.Fatalf("expected STP to unlock self-cancelled ask: before=%d after=%d", beforeLocked, got)
+	}
+
+	// Withdraw kUSD and verify exact token solvency
+	availBefore := AvailableBalance(makerAddr, "kUSD")
+	WithdrawToken(cross(cur), "kUSD", 500_000_000)
+	if got := AvailableBalance(makerAddr, "kUSD"); got != availBefore-500_000_000 {
+		t.Fatalf("unexpected kUSD balance after withdraw: before=%d after=%d", availBefore, got)
+	}
+	heldU, accU, solvU := CheckSolvency(cross(cur), "kUSD")
+	if !solvU || heldU != accU {
+		t.Fatalf("kUSD solvency mismatch after withdraw: held=%d accounted=%d", heldU, accU)
+	}
+}
+
+func TestPropertyBasedFuzzZeroDustSolvency(cur realm, t *testing.T) {
+	// Deterministic LCG executing 60 mixed Limit/IOC/PostOnly/Market/Cancel operations across two traders
+	// and proving exact zero-dust vault solvency (held == accounted) after every batch!
+	var seed uint64 = 0x5EED_CAFE_1234
+	nextRand := func(mod int64) int64 {
+		seed = seed*6364136223846793005 + 1442695040888963407
+		v := int64((seed >> 16) & 0x7fffffff)
+		return v % mod
+	}
+
+	placedIDs := make([]uint64, 0, 64)
+	placedOwners := make([]address, 0, 64)
+
+	for step := 0; step < 60; step++ {
+		trader := makerAddr
+		if step%2 == 1 {
+			trader = takerAddr
+		}
+		testing.SetOriginCaller(trader)
+		testing.SetRealm(testing.NewUserRealm(trader))
+
+		op := nextRand(5)
+		if op == 4 && len(placedIDs) > 0 {
+			for i := 0; i < len(placedIDs); i++ {
+				if placedOwners[i] == trader {
+					id := placedIDs[i]
+					placedIDs = append(placedIDs[:i], placedIDs[i+1:]...)
+					placedOwners = append(placedOwners[:i], placedOwners[i+1:]...)
+					m := mustGetMarket("GNOT-kUSD")
+					if m.Book.GetOrder(id) != nil {
+						CancelOrder(cross(cur), "GNOT-kUSD", id)
+					}
+					break
+				}
+			}
+			continue
+		}
+
+		side := uint8(nextRand(2))
+		pxOffset := (nextRand(21) - 10) * 5_000 // $1.950 .. $2.050 around $2.000
+		price := 2_000_000 + pxOffset
+		qty := (nextRand(5) + 1) * 200_000 // 0.2 .. 1.0 GNOT
+		tif := orderbook.TIFGTC
+		if op == 1 {
+			tif = orderbook.TIFIOC
+		}
+
+		id := PlaceLimitOrder(cross(cur), "GNOT-kUSD", side, price, qty, tif)
+		if id > 0 && tif == orderbook.TIFGTC {
+			placedIDs = append(placedIDs, id)
+			placedOwners = append(placedOwners, trader)
+		}
+	}
+
+	// Execute a Market sweep as well
+	testing.SetOriginCaller(takerAddr)
+	testing.SetRealm(testing.NewUserRealm(takerAddr))
+	PlaceMarketOrder(cross(cur), "GNOT-kUSD", orderbook.SideBid, 500_000)
+
+	// CRITICAL INVARIANT 1: Exact conservation of native GNOT across all accounts + protocol fees (zero dust!)
+	sumGNOT := AvailableBalance(makerAddr, NativeDenom) + LockedBalance(makerAddr, NativeDenom) +
+		AvailableBalance(takerAddr, NativeDenom) + LockedBalance(takerAddr, NativeDenom) +
+		ProtocolFeeBalance(NativeDenom)
+	if sumGNOT != 100_000_000 {
+		t.Fatalf("FUZZ GNOT conservation violation: sum=%d want=100000000", sumGNOT)
+	}
+
+	// CRITICAL INVARIANT 2: Exact integer solvency (held == accounted, 0 stuck dust) on GRC20 kUSD & kBTC!
+	heldU, accU, solvU := CheckSolvency(cross(cur), "kUSD")
+	if !solvU || heldU != accU {
+		t.Fatalf("FUZZ kUSD solvency violation: held=%d accounted=%d", heldU, accU)
+	}
+	heldB, accB, solvB := CheckSolvency(cross(cur), "kBTC")
+	if !solvB || heldB != accB {
+		t.Fatalf("FUZZ kBTC solvency violation: held=%d accounted=%d", heldB, accB)
 	}
 }

@@ -1,6 +1,10 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { LandingPage } from "./components/LandingPage";
-import { TerminalView } from "./components/TerminalView";
+import { KestrelLogo } from "./components/KestrelLogo";
+
+const TerminalView = lazy(() =>
+  import("./components/TerminalView").then((m) => ({ default: m.TerminalView }))
+);
 
 type AppView = "landing" | "terminal";
 
@@ -32,7 +36,18 @@ export default function App() {
   };
 
   if (view === "terminal") {
-    return <TerminalView initialMarketId={selectedMarket} onBackHome={goHome} />;
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-[#08080a] text-white">
+            <KestrelLogo size={40} variant="dark" />
+            <div className="font-mono-num text-xs text-[#8e8e96]">Loading Kestrel CLOB Workstation...</div>
+          </div>
+        }
+      >
+        <TerminalView initialMarketId={selectedMarket} onBackHome={goHome} />
+      </Suspense>
+    );
   }
 
   return <LandingPage onLaunchTerminal={launchTerminal} />;
