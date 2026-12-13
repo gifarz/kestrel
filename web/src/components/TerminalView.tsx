@@ -359,7 +359,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     });
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#08080a] text-[#fafafa] lg:h-dvh lg:overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#08080a] text-[#fafafa]">
       {/* === 1. COMPACT 44PX TOP NAV BAR === */}
       <header className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.08] bg-[#09090b] px-3 text-xs">
         <div className="flex items-center gap-5">
@@ -664,17 +664,17 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         </div>
       )}
 
-      {/* === 3. EDGE-TO-EDGE 1PX HAIRLINE-DIVIDED 3-COLUMN WORKSTATION (LOCKED 100DVH ON DESKTOP, TABBED ON MOBILE) === */}
-      <main className="grid min-h-0 flex-1 grid-cols-1 gap-[1px] bg-white/[0.08] pb-12 lg:grid-cols-12 lg:pb-0">
+      {/* === 3. EDGE-TO-EDGE 1PX HAIRLINE-DIVIDED 3-COLUMN WORKSTATION (100DVH ON BOTH MOBILE & DESKTOP) === */}
+      <main className="flex min-h-0 flex-1 flex-col bg-[#0b0b0d] pb-12 lg:grid lg:grid-cols-12 lg:gap-[1px] lg:bg-white/[0.08] lg:pb-0">
         {/* LEFT COLUMN (Interactive Chart + Scrollable Bottom Blotter) */}
         <div
-          className={`min-h-0 flex-col gap-[1px] bg-white/[0.08] lg:col-span-7 lg:flex ${
+          className={`min-h-0 flex-1 flex-col bg-[#0b0b0d] lg:col-span-7 lg:flex lg:gap-[1px] lg:bg-white/[0.08] ${
             mobilePane === "chart" || mobilePane === "account" ? "flex" : "hidden"
           }`}
         >
-          {/* Chart Container */}
+          {/* Chart Container (fills 100% height on mobile Chart tab, 58% on desktop) */}
           <div
-            className={`h-[420px] shrink-0 flex-col bg-[#0b0b0d] lg:flex lg:h-[58%] ${
+            className={`min-h-0 flex-1 flex-col bg-[#0b0b0d] lg:flex lg:h-[58%] lg:flex-none lg:shrink-0 ${
               mobilePane === "chart" ? "flex" : "hidden"
             }`}
           >
@@ -718,9 +718,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             </div>
           </div>
 
-          {/* Bottom Tabbed Account Panel (Internal Scroll — Always Visible Above the Fold) */}
+          {/* Bottom Tabbed Account Panel (fills 100% height on mobile Account tab, remaining 42% on desktop) */}
           <div
-            className={`min-h-[340px] flex-1 flex-col bg-[#0b0b0d] lg:flex lg:min-h-0 ${
+            className={`min-h-0 flex-1 flex-col bg-[#0b0b0d] lg:flex ${
               mobilePane === "account" ? "flex" : "hidden"
             }`}
           >
@@ -911,8 +911,8 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
         {/* MIDDLE COLUMN (Order Book / Trades) */}
         <div
-          className={`min-h-[460px] lg:col-span-2 lg:block lg:min-h-0 ${
-            mobilePane === "book" ? "block" : "hidden"
+          className={`min-h-0 flex-1 lg:col-span-2 lg:block lg:flex-none ${
+            mobilePane === "book" ? "flex flex-col" : "hidden"
           }`}
         >
           <OrderbookPanel
@@ -929,8 +929,8 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
         {/* RIGHT COLUMN (Order Entry Ticket + Anchored Vault Equity) */}
         <div
-          className={`min-h-[500px] lg:col-span-3 lg:block lg:min-h-0 ${
-            mobilePane === "trade" ? "block" : "hidden"
+          className={`min-h-0 flex-1 lg:col-span-3 lg:block lg:flex-none ${
+            mobilePane === "trade" ? "flex flex-col" : "hidden"
           }`}
         >
           <OrderTicket

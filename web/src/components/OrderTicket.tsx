@@ -222,10 +222,10 @@ export function OrderTicket({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#0b0b0d]">
-      {/* Scrollable Order Form */}
-      <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3">
+      {/* Scrollable Order Form (block flow inside overflow-y-auto prevents flex-squish on Buy/Sell) */}
+      <form onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto p-3">
         {/* Top Mode Tabs */}
-        <div className="mb-2.5 grid shrink-0 grid-cols-3 border-b border-white/[0.08] text-xs font-medium">
+        <div className="mb-2.5 grid grid-cols-3 border-b border-white/[0.08] text-xs font-medium">
           <button
             type="button"
             onClick={() => setTab("market")}
@@ -258,7 +258,7 @@ export function OrderTicket({
         {tab !== "grid" ? (
           <>
             {/* Spot-Accurate Buy / Sell Toggle */}
-            <div className="mb-2.5 grid grid-cols-2 overflow-hidden rounded-md border border-white/[0.08] bg-[#131317] p-0.5 text-xs font-semibold">
+            <div className="mb-2.5 grid grid-cols-2 rounded-md border border-white/[0.08] bg-[#131317] p-0.5 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setSide(0)}
@@ -611,14 +611,14 @@ export function OrderTicket({
         )}
       </form>
 
-      {/* Anchored Bottom Vault Equity Box (Always Visible Above the Fold) */}
-      <div className="shrink-0 border-t border-white/[0.08] bg-[#0e0e11] p-3">
-        <div className="mb-2 flex items-center justify-between">
+      {/* Anchored Bottom Vault Equity Box (Compact so full ticket fits comfortably on 768px+ laptops) */}
+      <div className="shrink-0 border-t border-white/[0.08] bg-[#0e0e11] px-3 py-2.5">
+        <div className="mb-1.5 flex items-center justify-between">
           <span className="text-[11px] font-semibold text-[#fafafa]">Vault Equity</span>
-          <span className="font-mono-num text-[10px] text-[#22c55e]">● Zero-Dust Verified</span>
+          <span className="font-mono-num text-[10px] text-[#22c55e]">● Zero-Dust</span>
         </div>
 
-        <div className="mb-2.5 space-y-1 text-[11px]">
+        <div className="mb-2 space-y-0.5 text-[11px]">
           <div className="flex justify-between">
             <span className="text-[#787880]">{quoteSym} Free / Locked</span>
             <span className="font-mono-num text-[#fafafa]">
