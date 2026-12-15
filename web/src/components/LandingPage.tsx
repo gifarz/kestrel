@@ -111,14 +111,7 @@ function DotMatrixHorizon() {
           height={cell.h}
           rx="1"
           fill="#FFFFFF"
-          className="animate-dot-pulse"
-          style={
-            {
-              animationDelay: cell.delay,
-              "--dot-min": Math.max(0.12, cell.opacity * 0.45),
-              "--dot-max": cell.opacity,
-            } as React.CSSProperties
-          }
+          fillOpacity={cell.opacity}
         />
       ))}
     </svg>
@@ -317,7 +310,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
       <header
         className={`animate-pro-nav fixed top-0 right-0 left-0 z-40 px-4 py-3.5 transition-all duration-300 ${
           navScrolled
-            ? "border-b border-white/[0.08] bg-[#08080a]/85 backdrop-blur-xl"
+            ? "border-b border-white/[0.08] bg-[#08080a]/95"
             : "border-b border-transparent bg-transparent"
         }`}
       >
@@ -378,7 +371,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-between bg-[#08080a]/98 p-6 backdrop-blur-xl md:hidden">
+        <div className="fixed inset-0 z-50 flex flex-col justify-between bg-[#08080a] p-6 md:hidden">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <KestrelLogo size={28} variant="dark" />

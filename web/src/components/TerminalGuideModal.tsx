@@ -55,7 +55,7 @@ export function TerminalGuideModal({ open, onClose, onStartSandbox }: TerminalGu
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
     >
       <div className="pro-shell animate-pro-rise w-full max-w-xl p-6">
         <div className="mb-5 flex items-start justify-between gap-4">

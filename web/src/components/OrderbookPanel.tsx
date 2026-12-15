@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { PRICE_SCALE, assetLabel, fmtScaled, type BookLevel, type MarketInfo, type OrderbookData, type TradeFill } from "../lib/types";
 
 interface OrderbookPanelProps {
@@ -32,7 +32,13 @@ function aggregateLevels(levels: BookLevel[], step: number, side: "bid" | "ask")
  * Institutional middle column: Order Book / Trades tabbed panel
  * with Tick Grouping selector, Bid/Ask Liquidity Imbalance bar, and cumulative depth bars.
  */
-export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSelectPrice }: OrderbookPanelProps) {
+export const OrderbookPanel = memo(function OrderbookPanel({
+  market,
+  orderbook,
+  trades,
+  priceDecimals,
+  onSelectPrice,
+}: OrderbookPanelProps) {
   const [tab, setTab] = useState<"book" | "trades">("book");
   const [groupMult, setGroupMult] = useState<number>(1);
 
@@ -220,4 +226,4 @@ export function OrderbookPanel({ market, orderbook, trades, priceDecimals, onSel
       )}
     </div>
   );
-}
+});

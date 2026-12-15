@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { X, Droplets, ArrowDownToLine, ArrowUpFromLine, ExternalLink, AlertTriangle } from "lucide-react";
-import { ONYX_FAUCET_URL } from "../lib/gnoClient";
+import { ONYX_FAUCET_URL, type WalletBalances } from "../lib/gnoClient";
 import { PRICE_SCALE, assetLabel, fmtScaled, type ConnectionMode, type UserState } from "../lib/types";
 
 interface VaultModalProps {
@@ -11,6 +11,7 @@ interface VaultModalProps {
   busy: boolean;
   adenaConnected?: boolean;
   nativeUgnot?: number | null;
+  walletBalances?: WalletBalances;
   onFaucet: (symbol: "kUSD" | "kBTC") => Promise<void>;
   onDeposit: (asset: string, amountScaled: number) => Promise<void>;
   onWithdraw: (asset: string, amountScaled: number) => Promise<void>;
@@ -24,6 +25,7 @@ export function VaultModal({
   busy,
   adenaConnected = false,
   nativeUgnot = null,
+  walletBalances,
   onFaucet,
   onDeposit,
   onWithdraw,
@@ -52,9 +54,9 @@ export function VaultModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
     >
-      <div className="pro-shell animate-pro-rise w-full max-w-md p-5">
+      <div className="pro-shell w-full max-w-md p-5">
         <div className="mb-4 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -75,7 +77,8 @@ export function VaultModal({
           </button>
         </div>
 
-        <div className="mb-4 space-y-2 rounded-xl border border-white/[0.08] bg-[#08080a] p-3.5 text-xs">
+        <div className="mb-3 space-y-2 rounded-xl border border-white/[0.08] bg-[#08080a] p-3.5 text-xs">
+          <div className="text-[10.5px] font-medium tracking-wide text-[#787880] uppercase">Escrow Vault (Tradable)</div>
           {["ugnot", "kUSD", "kBTC"].map((a) => {
             const bal = userState.balances[a] || { available: 0, locked: 0 };
             const dec = a === "kUSD" ? 2 : 4;
@@ -90,6 +93,33 @@ export function VaultModal({
             );
           })}
         </div>
+
+        {mode === "live" && adenaConnected && walletBalances && (walletBalances.kUSD > 0 || walletBalances.kBTC > 0) && (
+          <div className="mb-4 space-y-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] p-3 text-xs">
+            <div className="text-[10.5px] font-medium text-emerald-300">
+              In Adena Wallet (ready to deposit to Vault)
+            </div>
+            {(["kUSD", "kBTC"] as const).map((sym) => {
+              const bal = walletBalances[sym];
+              if (bal <= 0) return null;
+              return (
+                <div key={sym} className="flex items-center justify-between gap-2">
+                  <span className="font-mono-num text-white">
+                    {fmtScaled(bal, sym === "kUSD" ? 2 : 4)} <strong>{sym}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onDeposit(sym, bal)}
+                    className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-[10.5px] font-semibold text-[#08080a] hover:bg-[#e4e4e7] disabled:opacity-50"
+                  >
+                    <ArrowDownToLine className="h-3 w-3" /> Deposit All
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         <div className="mb-4">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-white">

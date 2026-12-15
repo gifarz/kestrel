@@ -65,7 +65,7 @@ export function OnChainProofModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
     >
       <div className="pro-shell animate-pro-rise flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden p-5">
         <div className="mb-4 flex items-start justify-between gap-4">

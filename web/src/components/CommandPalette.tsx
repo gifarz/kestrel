@@ -176,7 +176,7 @@ export function CommandPalette({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-20 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 px-4 pt-20"
     >
       <div className="pro-shell animate-pro-rise w-full max-w-lg overflow-hidden">
         <div className="flex items-center gap-2.5 border-b border-white/[0.08] px-4 py-3">

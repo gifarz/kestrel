@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -72,7 +72,12 @@ function computeEMA(bars: BarData[], period: number): Array<{ time: UTCTimestamp
  * - Native zoom, click-drag pan, draggable Y/X axes, and crosshair legend
  * - Toggleable EMA 9, EMA 21, and on-chain TWAP oracle price line
  */
-export function PriceChart({ market, trades, priceDecimals, openOrders = [] }: PriceChartProps) {
+export const PriceChart = memo(function PriceChart({
+  market,
+  trades,
+  priceDecimals,
+  openOrders = [],
+}: PriceChartProps) {
   const [tf, setTf] = useState<Timeframe>("15m");
   const [showEma, setShowEma] = useState(true);
   const [showTwap, setShowTwap] = useState(true);
@@ -450,4 +455,4 @@ export function PriceChart({ market, trades, priceDecimals, openOrders = [] }: P
       <div ref={containerRef} className="min-h-0 flex-1 w-full" />
     </div>
   );
-}
+});

@@ -14,6 +14,12 @@ export interface LiveConfig {
   chainId: string;
 }
 
+export interface WalletBalances {
+  ugnot: number;
+  kUSD: number;
+  kBTC: number;
+}
+
 export const LIVE_DEX_ADDRESS = "g12w4ave48n0z6ge00fm64jvdjah5365rznvns2a";
 export const LIVE_DEFAULT_VIEW_ADDR = "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4";
 export const ONYX_FAUCET_URL = "https://faucet.gno.land";
@@ -157,6 +163,42 @@ export class KestrelLiveClient {
     return JSON.parse(raw);
   }
 
+  async getTokenBalance(symbol: "kUSD" | "kBTC", addr: string): Promise<number> {
+    const raw = await qeval(
+      this.cfg,
+      this.tokensPkg,
+      `BalanceOf(${JSON.stringify(symbol)}, address(${JSON.stringify(addr)}))`
+    );
+    const match = raw.trim().match(/^\((-?\d+)\s+int64\)$/);
+    if (match) return parseInt(match[1], 10) || 0;
+    const num = parseInt(raw.trim(), 10);
+    return Number.isFinite(num) ? num : 0;
+  }
+
+  async getWalletBalances(addr: string, ugnotFromAdena = 0): Promise<WalletBalances> {
+    const [kUSD, kBTC] = await Promise.all([
+      this.getTokenBalance("kUSD", addr).catch(() => 0),
+      this.getTokenBalance("kBTC", addr).catch(() => 0),
+    ]);
+    return { ugnot: ugnotFromAdena, kUSD, kBTC };
+  }
+
+  async restoreAdenaSession(): Promise<{ address: string; ugnotBalance: number } | null> {
+    if (!window.adena) return null;
+    try {
+      const acc = await window.adena.GetAccount();
+      if (acc.status === "success" && acc.data?.address) {
+        return {
+          address: acc.data.address,
+          ugnotBalance: parseUgnotBalance(acc.data.coins),
+        };
+      }
+    } catch {
+      // Wallet locked or not established yet
+    }
+    return null;
+  }
+
   async ensureOnyxNetwork(): Promise<void> {
     if (!window.adena?.SwitchNetwork) return;
     try {
@@ -237,7 +279,16 @@ export class KestrelLiveClient {
   }
 
   faucet(caller: string, symbol: "kUSD" | "kBTC") {
-    return this.callContract(caller, this.tokensPkg, "Faucet", [symbol]);
+    const amount = symbol === "kUSD" ? 10_000_000_000 : 1_000_000;
+    return this.callMessages(
+      caller,
+      [
+        { pkgPath: this.tokensPkg, func: "Faucet", args: [symbol] },
+        { pkgPath: this.tokensPkg, func: "Approve", args: [symbol, LIVE_DEX_ADDRESS, String(amount)] },
+        { pkgPath: this.dexPkg, func: "DepositToken", args: [symbol, String(amount)] },
+      ],
+      25_000_000
+    );
   }
 
   depositGNOT(caller: string, ugnotAmt: number) {

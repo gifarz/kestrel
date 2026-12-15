@@ -27,6 +27,7 @@ import { DepthChart } from "./DepthChart";
 import { OrderbookPanel } from "./OrderbookPanel";
 import { OrderTicket, type GridPreset } from "./OrderTicket";
 import { VaultModal } from "./VaultModal";
+import { WalletModal } from "./WalletModal";
 import { TerminalGuideModal } from "./TerminalGuideModal";
 import { AiCopilotPanel } from "./AiCopilotPanel";
 import { CommandPalette } from "./CommandPalette";
@@ -37,6 +38,7 @@ import {
   LIVE_DEFAULT_VIEW_ADDR,
   ONYX_FAUCET_URL,
   parseUgnotBalance,
+  type WalletBalances,
 } from "../lib/gnoClient";
 import { KestrelSimEngine } from "../lib/simEngine";
 import {
@@ -85,6 +87,8 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [walletAddr, setWalletAddr] = useState<string>(LIVE_DEFAULT_VIEW_ADDR);
   const [adenaConnected, setAdenaConnected] = useState(false);
   const [nativeUgnot, setNativeUgnot] = useState<number | null>(null);
+  const [walletBalances, setWalletBalances] = useState<WalletBalances>({ ugnot: 0, kUSD: 0, kBTC: 0 });
+  const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [activeMarketId, setActiveMarketId] = useState(initialMarketId);
   const [marketMenuOpen, setMarketMenuOpen] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>("candles");
@@ -173,12 +177,64 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       setTrades(tr);
       setVolRegime(vol);
       if (walletAddr) {
-        setUserState(await liveClient.getUserState(walletAddr));
+        const [ustate, wbals] = await Promise.all([
+          liveClient.getUserState(walletAddr),
+          adenaConnected
+            ? liveClient.getWalletBalances(walletAddr, 0)
+            : Promise.resolve<WalletBalances | null>(null),
+        ]);
+        setUserState(ustate);
+        if (wbals) {
+          let ugnot = 0;
+          if (window.adena) {
+            try {
+              const acc = await window.adena.GetAccount();
+              if (acc?.data?.coins) {
+                ugnot = parseUgnotBalance(acc.data.coins);
+                setNativeUgnot(ugnot);
+              }
+            } catch {
+              // ignore
+            }
+          }
+          setWalletBalances({ ...wbals, ugnot });
+        }
       }
     } catch (err) {
       showToast("err", `Live RPC error: ${(err as Error).message}`);
     }
-  }, [mode, activeMarketId, sim, liveClient, walletAddr, showToast]);
+  }, [mode, activeMarketId, sim, liveClient, walletAddr, adenaConnected, showToast]);
+
+  // Silently restore Adena session across page reloads if previously connected
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      if (window.localStorage.getItem("kestrel_adena_connected") !== "1") return;
+    } catch {
+      return;
+    }
+    const tryRestore = async () => {
+      const session = await liveClient.restoreAdenaSession();
+      if (!cancelled && session) {
+        setWalletAddr(session.address);
+        setNativeUgnot(session.ugnotBalance);
+        setAdenaConnected(true);
+        setMode("live");
+        return true;
+      }
+      return false;
+    };
+    void tryRestore().then((ok) => {
+      if (!ok && !cancelled) {
+        window.setTimeout(() => {
+          if (!cancelled) void tryRestore();
+        }, 450);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [liveClient]);
 
   useEffect(() => {
     refresh();
@@ -284,6 +340,11 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       setNativeUgnot(ugnotBalance);
       setAdenaConnected(true);
       setMode("live");
+      try {
+        window.localStorage.setItem("kestrel_adena_connected", "1");
+      } catch {
+        // ignore storage errors
+      }
       if (ugnotBalance <= 0) {
         showToast(
           "err",
@@ -298,12 +359,30 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     }
   };
 
+  const handleDisconnectAdena = useCallback(() => {
+    setAdenaConnected(false);
+    setNativeUgnot(null);
+    setWalletBalances({ ugnot: 0, kUSD: 0, kBTC: 0 });
+    setWalletAddr(LIVE_DEFAULT_VIEW_ADDR);
+    try {
+      window.localStorage.removeItem("kestrel_adena_connected");
+    } catch {
+      // ignore storage errors
+    }
+    showToast("ok", "Adena wallet disconnected");
+  }, [showToast]);
+
   const runAction = async (fn: () => Promise<string>) => {
     setBusy(true);
     try {
       const msg = await fn();
       await refresh();
       showToast("ok", msg);
+      if (mode === "live") {
+        window.setTimeout(() => {
+          void refresh();
+        }, 2200);
+      }
     } catch (err) {
       const msg = (err as Error).message;
       const lower = msg.toLowerCase();
@@ -540,10 +619,14 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
           <button
             type="button"
-            onClick={handleConnectAdena}
+            onClick={adenaConnected ? () => setWalletModalOpen(true) : handleConnectAdena}
             className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1 text-[11px] font-semibold text-[#08080a] transition hover:bg-[#e4e4e7]"
           >
-            <Wallet className="h-3 w-3" />
+            {adenaConnected ? (
+              <span className="h-1.5 w-1.5 rounded-full bg-[#16a34a]" />
+            ) : (
+              <Wallet className="h-3 w-3" />
+            )}
             {adenaConnected ? `${walletAddr.slice(0, 7)}...${walletAddr.slice(-4)}` : "Connect"}
           </button>
 
@@ -1036,7 +1119,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       {/* === MOBILE-NATIVE BOTTOM TAB BAR (< lg screens) === */}
       <nav
         aria-label="Mobile terminal navigation"
-        className="fixed right-0 bottom-0 left-0 z-40 grid h-12 grid-cols-4 border-t border-white/[0.1] bg-[#09090b]/95 text-[10.5px] font-medium backdrop-blur-xl lg:hidden"
+        className="fixed right-0 bottom-0 left-0 z-40 grid h-12 grid-cols-4 border-t border-white/[0.1] bg-[#09090b] text-[10.5px] font-medium lg:hidden"
       >
         {(
           [
@@ -1100,9 +1183,23 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         busy={busy}
         adenaConnected={adenaConnected}
         nativeUgnot={nativeUgnot}
+        walletBalances={walletBalances}
         onFaucet={handleFaucet}
         onDeposit={handleDeposit}
         onWithdraw={handleWithdraw}
+      />
+
+      <WalletModal
+        open={walletModalOpen}
+        onClose={() => setWalletModalOpen(false)}
+        address={walletAddr}
+        walletBalances={walletBalances}
+        userState={userState}
+        busy={busy}
+        onRefresh={refresh}
+        onDeposit={handleDeposit}
+        onOpenVault={() => setVaultOpen(true)}
+        onDisconnect={handleDisconnectAdena}
       />
 
       <OnChainProofModal
