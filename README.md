@@ -1,93 +1,209 @@
-# Kestrel — On-Chain Central Limit Order Book (CLOB) & Programmable Hook-Realm DEX
+<div align="center">
 
-> **Built for the Gnome Tavern Hackathon on Gno.land (`onyx-1`, Gno v1.8.1)**
->
-> **Live Web App (Cloudflare Pages):** https://kestrel-tools.pages.dev
-> **Live `gnoweb` On-Chain SVG DEX:** https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex
-> **Source Code:** https://github.com/gifarz/kestrel
+<img src="web/public/kestrel-logo.jpg" alt="Kestrel Logo" width="84" height="84" style="border-radius: 18px;" />
 
-### Live `onyx-1` Testnet Deployment
-| Component | Live On-Chain Path | gnoweb Link |
-| :--- | :--- | :--- |
-| **Kestrel DEX (Core CLOB)** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex` | [View Live SVG Depth & Markets](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) |
-| **VolGuard Hook Realm** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook` | [View Live Volatility Regime](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook) |
-| **LoyaltyVIP Hook Realm** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook` | [View Live VIP Leaderboard](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook) |
-| **Hook-Market Factory** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory` | [View 3-Way Cross-Realm Factory](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory) |
-| **Testnet GRC20 Faucet** | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens` | [View kUSD / kBTC Supply](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens) |
-| **Orderbook Engine (`/p/`)** | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook` | [Inspect Pure Package](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook) |
-| **Hook Interface (`/p/`)** | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook` | [Inspect Interface](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook) |
-| **Fixed-Point Math (`/p/`)** | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tickmath` | [Inspect Math Library](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tickmath) |
+# KESTREL
 
-**Kestrel** is a fully on-chain, deterministic `O(log N)` Central Limit Order Book (CLOB) exchange built natively on GnoVM's AVL trees, featuring **Gno-native typed cross-realm Go Hook Realms**, zero-dust escrow vaults, single-transaction on-chain grid market making, live `gnoweb` SVG depth charts, an AI Market-Maker MCP Server, and a React trading terminal.
+**Deterministic On-Chain `O(log N)` Central Limit Order Book (CLOB) & Programmable Go Hook-Realm DEX on Gno.land**
+
+[![Live Workstation](https://img.shields.io/badge/Live%20App-kestrel--tools.pages.dev-08080a?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://kestrel-tools.pages.dev)
+[![Watch Demo](https://img.shields.io/badge/Demo%20Video-YouTube-ef4444?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/hFbsBCBdzkI)
+[![Gno.land onyx-1](https://img.shields.io/badge/Gno.land-onyx--1%20Live-22c55e?style=for-the-badge)](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex)
+[![GnoVM Tests](https://img.shields.io/badge/Gno%20v1.8.1%20Tests-26%2F26%20PASS-ffffff?style=for-the-badge&labelColor=18181b)](contracts/)
+[![DoraHacks BUIDL](https://img.shields.io/badge/Gnome%20Tavern-DoraHacks-f97316?style=for-the-badge)](https://dorahacks.io/build/54308)
+
+<p>
+  <a href="https://kestrel-tools.pages.dev"><b>Launch Terminal</b></a> •
+  <a href="https://youtu.be/hFbsBCBdzkI"><b>Watch 2-Min Demo</b></a> •
+  <a href="https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex"><b>Live gnoweb SVG DEX</b></a> •
+  <a href="#live-onyx-1-deployment"><b>Deployed Realms</b></a> •
+  <a href="#architecture"><b>Architecture</b></a> •
+  <a href="#quickstart"><b>Quickstart</b></a>
+</p>
+
+<br />
+
+<img src="docs/assets/terminal-live.png" alt="Kestrel Trading Workstation on Gno.land onyx-1" width="100%" />
+
+</div>
 
 ---
 
-## Why Kestrel Exploits Gno.land's Unique Superpowers
+## Overview
 
-1. **Typed Cross-Realm Go Hooks (`p/kestrel/hook` + `r/kestrel/volhook`):**
-   Unlike EVM/CosmWasm DEXs that ABI-encode or JSON-serialize opaque bytes, any external Gno Realm can implement `hook.MarketHook` (`BeforeOrder(cur realm, HookContext)` and `AfterTrade(cur realm, TradeContext)`) and attach directly to a Kestrel market over `cross(cur)`.
-2. **Native `O(log N)` AVL Price-Time Priority Matching (`p/kestrel/orderbook`):**
-   Built directly on `gno.land/p/nt/avl/v0` with 20-char zero-padded price keys, strict FIFO queues per tick, **GTC / IOC / FOK / Post-Only** time-in-force, **Self-Trade Prevention (STP)**, block-weighted **TWAP Oracle**, and bounded trade ring-buffers (`MaxRecentTrades = 128`).
-3. **Zero-Dust Escrow & Gno v1.8.1 Security:**
-   - Native `ugnot` deposits enforce `cur.Previous().IsUserCall()` + `unsafe.OriginSend()` + live `banker.NewReadonlyBanker()` balance solvency checks (100% phantom-payment proof).
-   - External GRC20 tokens enforce `grc20.IsCanonicalTeller(teller)` to reject spoofed/embedded teller attacks.
-   - `CheckSolvency(cur realm, asset)` verifies `held >= totalAccounted` on-chain to the exact integer unit.
-   - Zero floating-point arithmetic anywhere — 100% overflow-safe fixed-point integer math (`p/kestrel/tickmath`).
-4. **100% On-Chain `gnoweb` SVG Depth Charts:**
-   `Render(path)` uses `gno.land/p/nt/svg/v0` to render live cumulative bid/ask depth curves directly from chain state.
+**Kestrel** is a fully on-chain spot Central Limit Order Book (CLOB) built natively for **GnoVM** (`gno v1.8.1`). Instead of relying on off-chain sequencers, opaque indexers, or rigid AMM curves, Kestrel pairs `O(log N)` AVL price-time priority matching with **Gno-native typed cross-realm Go Hook Realms** (`cross(cur)`), zero-dust escrow vaults, 1-transaction atomic grid market making, on-chain `gnoweb` SVG depth charts, an **AI Market-Maker MCP Server**, and an automated **MM Liquidity Keeper**.
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/assets/landing-hero.png" alt="Kestrel Landing Page" width="100%" />
+      <sub><b>Monochrome Traders Hub Landing Page</b> — live <code>onyx-1</code> telemetry</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/assets/gnoweb-svg.png" alt="Live On-Chain gnoweb SVG Depth Chart" width="100%" />
+      <sub><b>100% On-Chain <code>gnoweb</code> SVG Depth Chart</b> — rendered via <code>p/nt/svg/v0</code></sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Live `onyx-1` Deployment
+
+All **8 packages and realms** are live on Gno.land `onyx-1` under deployer [`g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4`](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) with 3 active markets (**`GNOT-kUSD`**, **`kBTC-kUSD`**, **`GNOT-kBTC`**):
+
+| Component | Type | Live On-Chain Path (`onyx-1`) | Explorer |
+| :--- | :---: | :--- | :--- |
+| **Kestrel Core DEX** | Realm | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex` | [Live SVG & Markets ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) |
+| **VolGuard Hook** | Realm | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook` | [EWMA Volatility Regime ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook) |
+| **LoyaltyVIP Hook** | Realm | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook` | [VIP Rebate Leaderboard ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook) |
+| **Hook-Market Factory** | Realm | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory` | [3-Way Cross-Realm Factory ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory) |
+| **Testnet GRC20 Tokens** | Realm | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens` | [kUSD / kBTC Faucet ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens) |
+| **Orderbook Engine** | Pure Pkg | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook` | [Inspect AVL CLOB ↗](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook) |
+| **Hook Interface** | Pure Pkg | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook` | [Inspect MarketHook ↗](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook) |
+| **Fixed-Point Math** | Pure Pkg | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tickmath` | [Inspect Integer Math ↗](https://onyx.testnets.gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tickmath) |
 
 ---
 
 ## Architecture
 
-```
-contracts/gno.land/
-├── p/kestrel/
-│   ├── tickmath/    # Overflow-safe fixed-point pricing, tick alignment, fee/rebate bps, AVL keys
-│   ├── hook/        # Typed cross-realm MarketHook interface (HookContext, HookDecision, TradeContext)
-│   └── orderbook/   # O(log N) AVL CLOB matching engine, STP, FOK/IOC/PostOnly, TWAP, SVG depth chart
-└── r/kestrel/
-    ├── tokens/      # Canonical GRC20 testnet assets (kUSD, kBTC) with 1-tx Faucet
-    ├── volhook/     # Autonomous VolGuard Hook Realm (EWMA dynamic fees + 25% circuit breaker)
-    └── dex/         # Multi-market CLOB exchange, zero-dust escrow vault, 1-tx Grid MM, JSON RPC, gnoweb UI
+```mermaid
+flowchart LR
+    subgraph Clients["Clients & Automated Agents"]
+        UI["Web Workstation\n(TradingView v5 + Adena)"]
+        MCP["AI Market-Maker\nMCP Server (6 Tools)"]
+        MM["Automated MM Keeper\n(scripts/mm-keeper.mjs)"]
+    end
 
-mcp-server/          # Model Context Protocol (MCP) server for AI market-making agents on onyx-1
-web/                 # React + Vite + Tailwind trading terminal (Adena wallet + Live onyx-1 + Sim Mode)
-scripts/             # One-command onyx-1 deployment script (deploy-onyx.ps1)
+    subgraph Core["Gno.land Core Realms & Packages"]
+        DEX["r/kestrel/dex\nMulti-Market CLOB + Zero-Dust Vault\n1-TX Grid + gnoweb SVG"]
+        OB["p/kestrel/orderbook\nO(log N) AVL + FIFO + STP + TWAP"]
+        MATH["p/kestrel/tickmath\nOverflow-Safe Fixed-Point Int64"]
+        TOK["r/kestrel/tokens\nGRC20 kUSD & kBTC + Faucet"]
+    end
+
+    subgraph Hooks["Typed Cross-Realm Go Hooks — cross(cur)"]
+        IFACE["p/kestrel/hook\nBeforeOrder / AfterTrade"]
+        VOL["r/kestrel/volhook\nEWMA Fees (5→35 bps) + ±25% Breaker"]
+        VIP["r/kestrel/loyaltyhook\nVIP Tiers (-6 bps) + ±20% Band Guard"]
+        FAC["r/kestrel/hookfactory\nPermissionless 3-Way Market Launcher"]
+    end
+
+    UI -- "ABCI vm/qeval & Adena" --> DEX
+    MCP -- "vm/qeval RPC" --> DEX
+    MM -- "gnokey Post-Only ALO" --> DEX
+    DEX --> OB
+    DEX --> MATH
+    DEX <--> TOK
+    DEX -- "cross(cur)" --> IFACE
+    IFACE -.-> VOL
+    IFACE -.-> VIP
+    FAC -- "Launch & Bind" --> DEX
+    FAC -.-> VOL
+    FAC -.-> VIP
 ```
 
 ---
 
-## Verified Gno v1.8.1 Test Suite
+## Key Capabilities
 
-All packages and cross-realm integration tests compile and pass under `gno v1.8.1` (**26/26 tests passing**):
-- `p/kestrel/tickmath`: **7/7 tests passing** (tick alignment, overflow-safe `CalcQuoteCost`/`CalcQuoteCostCeil`, 200-pair ceil invariant grid, negative maker rebates, AVL key ordering, invalid input guards)
-- `p/kestrel/orderbook`: **7/7 tests passing** (strict price-time FIFO, multi-level price improvement sweep, cancel-middle FIFO preservation, Post-Only, IOC, FOK exact-fill & rollback, Self-Trade Prevention, ring-buffer bound, TWAP, SVG depth render)
-- `r/kestrel/volhook`: **3/3 tests passing** (EWMA Calm → Active → Volatile transitions, calm decay, upside/downside ±25% circuit breaker & gnoweb render)
-- `r/kestrel/loyaltyhook`: **4/4 tests passing** (Bronze → Silver → Gold → Diamond VIP fee tiers up to -6 bps maker rebate, ±20% fat-finger band guard, JSON telemetry & gnoweb leaderboard)
-- `r/kestrel/dex`: **5/5 integration tests passing** (Full lifecycle, Single-TX Grid + SVG Render, **Multi-Hook Cross-Realm Composability (`volhook` + `loyaltyhook` simultaneously)**, Self-Trade Prevention + Withdraw Solvency, and a **60-operation Property-Based Zero-Dust Solvency Fuzz Test**)
+| Capability | Technical Implementation |
+| :--- | :--- |
+| **Typed Cross-Realm Go Hooks** | Any external Gno Realm implementing `hook.MarketHook` (`BeforeOrder`, `AfterTrade`) attaches directly to a Kestrel market over `cross(cur)` — zero ABI encoding, zero JSON serialization overhead. |
+| **VolGuard & LoyaltyVIP Live** | Two distinct Hook Realms run simultaneously on the same DEX: **VolGuard** dynamically scales taker fees (`5 → 35 bps`) and maker rebates (`-2 → -5 bps`) via EWMA volatility with a `±25%` circuit breaker; **LoyaltyVIP** tracks cumulative trader volume (`Bronze → Diamond`) for up to `-6 bps` maker rebates. |
+| **`O(log N)` AVL Matching Engine** | Built on `gno.land/p/nt/avl/v0` with 20-char zero-padded price keys, strict FIFO tick queues, **GTC / IOC / FOK / Post-Only (ALO)** time-in-force, **Self-Trade Prevention (STP)**, block-weighted **TWAP Oracle**, and bounded trade ring buffers (`MaxRecentTrades = 128`). |
+| **Zero-Dust Vault Security (v1.8.1)** | Native `ugnot` deposits enforce `cur.Previous().IsUserCall()`, `unsafe.OriginSend()`, and live `banker.NewReadonlyBanker()` checks; GRC20 deposits enforce `grc20.IsCanonicalTeller(teller)`; `CheckSolvency()` proves `held >= totalAccounted` to the exact integer unit. |
+| **1-TX Atomic Grid Market Making** | `PlaceGridOrders(marketID, lower, upper, levels, qty)` deploys 2–20 symmetric Post-Only bid/ask levels in a single transaction. |
+| **Institutional Trading Terminal** | TradingView `lightweight-charts` v5 with resting order lines, stepped HTML-axis Depth Chart, tick grouping, L2 slippage calculator, persistent Adena Wallet modal, 1-tx atomic Faucet-to-Vault minting, `Ctrl+K` Command Palette, On-Chain Proof drawer, and zero-wallet **Sandbox Mode**. |
+| **AI Copilot MCP & MM Keeper** | 6-tool Model Context Protocol server (`mcp-server/`) for AI market-making agents plus a zero-dependency automated liquidity keeper (`scripts/mm-keeper.mjs`) that continuously replenishes post-only bid/ask ladders on `onyx-1` or `gnoland-1`. |
+
+<div align="center">
+  <img src="docs/assets/terminal-ai-grid.png" alt="Kestrel AI Copilot and 1-TX Atomic Grid Execution" width="92%" />
+  <br />
+  <sub><b>In-Terminal AI Copilot (MCP) + 1-TX Atomic Grid Deployment</b> with live resting order lines</sub>
+</div>
+
+---
+
+## Verified Gno v1.8.1 Test Suite (`26 / 26 PASS`)
+
+| Package / Realm | Passing | Coverage Highlights |
+| :--- | :---: | :--- |
+| `p/kestrel/tickmath` | **7 / 7** | Tick alignment, overflow-safe `CalcQuoteCost` / `CalcQuoteCostCeil`, 200-pair ceil invariant grid, negative maker rebates, AVL key ordering |
+| `p/kestrel/orderbook` | **7 / 7** | Strict FIFO price-time priority, multi-level price improvement sweep, cancel-middle FIFO preservation, Post-Only, IOC, FOK rollback, STP, TWAP, SVG render |
+| `r/kestrel/volhook` | **3 / 3** | EWMA `Calm → Active → Volatile` transitions, calm decay, `±25%` upside/downside circuit breaker, `gnoweb` render |
+| `r/kestrel/loyaltyhook` | **4 / 4** | `Bronze → Silver → Gold → Diamond` VIP rebate tiers (`-6 bps`), `±20%` fat-finger band guard, JSON telemetry, leaderboard render |
+| `r/kestrel/dex` | **5 / 5** | Full spot lifecycle, 1-TX Grid + SVG render, **multi-hook composability (`volhook` + `loyaltyhook` simultaneously)**, STP + solvency, **60-operation property fuzz zero-dust solvency test** |
+
+---
+
+## Repository Structure
+
+```text
+kestrel/
+├── contracts/gno.land/
+│   ├── p/kestrel/
+│   │   ├── tickmath/        # Overflow-safe fixed-point pricing, bps fees, padded AVL keys
+│   │   ├── hook/            # Typed cross-realm MarketHook interface (BeforeOrder / AfterTrade)
+│   │   └── orderbook/       # O(log N) AVL CLOB engine, FIFO, STP, TWAP, p/nt/svg depth renderer
+│   └── r/kestrel/
+│       ├── tokens/          # Canonical GRC20 testnet assets (kUSD, kBTC) + 1-tx Faucet
+│       ├── volhook/         # Autonomous VolGuard EWMA fee + ±25% circuit breaker Hook Realm
+│       ├── loyaltyhook/     # Stateful LoyaltyVIP volume tier Hook Realm (-6 bps rebate)
+│       ├── hookfactory/     # Permissionless 3-way cross-realm Market + Hook Factory
+│       └── dex/             # Multi-market CLOB DEX, zero-dust vault, 1-tx Grid, JSON RPC, gnoweb
+├── web/                     # React 19 + TypeScript + Vite + Tailwind v4 + TradingView v5 workstation
+├── mcp-server/              # 6-tool Model Context Protocol (MCP) server for AI market makers
+├── scripts/
+│   ├── deploy-onyx.ps1      # One-command onyx-1 deployment script
+│   └── mm-keeper.mjs        # Automated on-chain post-only Market-Maker liquidity keeper
+└── docs/assets/             # Product screenshots & documentation assets
+```
 
 ---
 
 ## Quickstart
 
-### 1. Run Web Trading Terminal
+### 1. Run the Web Trading Terminal
 ```bash
 cd web
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`. Use **Sim Mode** immediately with zero setup, or switch to **Live onyx-1** and connect **Adena Wallet**.
+Open `http://localhost:5173`. Trade immediately in **Sandbox Mode** with zero setup, or switch to **Live `onyx-1`** and connect **Adena Wallet** (claim free `onyx-1` GNOT at [`faucet.gno.land`](https://faucet.gno.land), then use the 1-click **Vault & Faucet** modal for `kUSD` / `kBTC`).
 
-### 2. Build & Run MCP Server (AI Market-Maker Agent)
+### 2. Run the Gno v1.8.1 Test Suite
+```bash
+cd contracts
+gno test -v ./...
+```
+
+### 3. Run the Automated Market-Maker Keeper
+```bash
+# Dry-run inspect live onyx-1 orderbooks & planned orders
+node scripts/mm-keeper.mjs --dry-run --once
+
+# Run continuously every 30s to keep all markets liquid
+node scripts/mm-keeper.mjs --interval 30 --min-levels 5
+```
+
+### 4. Build & Run the AI Market-Maker MCP Server
 ```bash
 cd mcp-server
 npm install
 npm run build
-KESTREL_RPC_URL=https://rpc.onyx.testnets.gno.land:443 KESTREL_NAMESPACE=<your-ns> npm start
+KESTREL_RPC_URL=https://rpc.onyx.testnets.gno.land:443 \
+KESTREL_NAMESPACE=g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel \
+npm start
 ```
 
-### 3. Deploy to Gno.land `onyx-1` Testnet
+### 5. Deploy to `onyx-1` Testnet
 ```powershell
 .\scripts\deploy-onyx.ps1 -Namespace "<your-g1-address-or-namespace>" -KeyName "<your-gnokey>"
 ```
+
+---
+
+<div align="center">
+  <sub>Built for the <b>Gnome Tavern Hackathon</b> on Gno.land · Zero floating-point math · Zero off-chain sequencers · 100% deterministic Go.</sub>
+</div>
