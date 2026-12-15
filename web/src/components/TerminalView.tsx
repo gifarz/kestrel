@@ -84,9 +84,22 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     [rpcUrl, namespace]
   );
 
-  const [walletAddr, setWalletAddr] = useState<string>(LIVE_DEFAULT_VIEW_ADDR);
-  const [adenaAddr, setAdenaAddr] = useState<string | null>(null);
-  const [adenaConnected, setAdenaConnected] = useState(false);
+  const savedAdena = useMemo(() => {
+    try {
+      const connected = window.localStorage.getItem("kestrel_adena_connected") === "1";
+      const addr = window.localStorage.getItem("kestrel_adena_addr") || "";
+      if (connected && addr.startsWith("g1")) {
+        return { connected: true, addr };
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return { connected: false, addr: null as string | null };
+  }, []);
+
+  const [walletAddr, setWalletAddr] = useState<string>(savedAdena.addr || LIVE_DEFAULT_VIEW_ADDR);
+  const [adenaAddr, setAdenaAddr] = useState<string | null>(savedAdena.addr);
+  const [adenaConnected, setAdenaConnected] = useState<boolean>(savedAdena.connected);
   const [nativeUgnot, setNativeUgnot] = useState<number | null>(null);
   const [walletBalances, setWalletBalances] = useState<WalletBalances>({ ugnot: 0, kUSD: 0, kBTC: 0 });
   const [walletModalOpen, setWalletModalOpen] = useState(false);
@@ -181,23 +194,23 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         const [ustate, wbals] = await Promise.all([
           liveClient.getUserState(walletAddr),
           adenaConnected
-            ? liveClient.getWalletBalances(walletAddr, 0)
+            ? liveClient.getWalletBalances(walletAddr)
             : Promise.resolve<WalletBalances | null>(null),
         ]);
         setUserState(ustate);
         if (wbals) {
-          let ugnot = 0;
+          let ugnot = wbals.ugnot;
           if (window.adena) {
             try {
               const acc = await window.adena.GetAccount();
               if (acc?.data?.coins) {
                 ugnot = parseUgnotBalance(acc.data.coins);
-                setNativeUgnot(ugnot);
               }
             } catch {
-              // ignore
+              // Adena may be locked after browser restart; keep RPC ugnot balance
             }
           }
+          setNativeUgnot(ugnot);
           setWalletBalances({ ...wbals, ugnot });
         }
       }
@@ -206,7 +219,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     }
   }, [mode, activeMarketId, sim, liveClient, walletAddr, adenaConnected, showToast]);
 
-  // Silently restore Adena session across page reloads if previously connected
+  // Silently re-sync Adena session across tab close / browser restart / unlock
   useEffect(() => {
     let cancelled = false;
     try {
@@ -214,29 +227,51 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     } catch {
       return;
     }
+
     const tryRestore = async () => {
       const session = await liveClient.restoreAdenaSession();
       if (!cancelled && session) {
         setAdenaAddr(session.address);
-        setWalletAddr(session.address);
+        setWalletAddr((prev) => (mode === "sim" ? prev : session.address));
         setNativeUgnot(session.ugnotBalance);
         setAdenaConnected(true);
-        setMode("live");
+        try {
+          window.localStorage.setItem("kestrel_adena_addr", session.address);
+        } catch {
+          // ignore
+        }
         return true;
       }
       return false;
     };
-    void tryRestore().then((ok) => {
-      if (!ok && !cancelled) {
-        window.setTimeout(() => {
-          if (!cancelled) void tryRestore();
-        }, 450);
+
+    // Poll up to 6s (20 x 300ms) for cold browser start where Adena injects late
+    let attempts = 0;
+    let timerId: number | null = null;
+    const poll = async () => {
+      if (cancelled) return;
+      const ok = await tryRestore();
+      if (!ok && !cancelled && attempts < 20) {
+        attempts += 1;
+        timerId = window.setTimeout(() => {
+          void poll();
+        }, 300);
       }
-    });
+    };
+    void poll();
+
+    // Also re-sync when user returns to tab (e.g. right after unlocking Adena)
+    const onFocus = () => {
+      void tryRestore();
+    };
+    window.addEventListener("focus", onFocus);
+
     return () => {
       cancelled = true;
+      if (timerId) window.clearTimeout(timerId);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [liveClient]);
+  }, [liveClient, mode]);
 
   useEffect(() => {
     refresh();
@@ -322,6 +357,11 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           setAdenaAddr(acc.data.address);
           setWalletAddr(acc.data.address);
           setNativeUgnot(parseUgnotBalance(acc.data.coins));
+          try {
+            window.localStorage.setItem("kestrel_adena_addr", acc.data.address);
+          } catch {
+            // ignore
+          }
         }
       } catch {
         // ignore transient wallet sync failure
@@ -346,6 +386,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       setMode("live");
       try {
         window.localStorage.setItem("kestrel_adena_connected", "1");
+        window.localStorage.setItem("kestrel_adena_addr", address);
       } catch {
         // ignore storage errors
       }
@@ -371,6 +412,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     setWalletAddr(LIVE_DEFAULT_VIEW_ADDR);
     try {
       window.localStorage.removeItem("kestrel_adena_connected");
+      window.localStorage.removeItem("kestrel_adena_addr");
     } catch {
       // ignore storage errors
     }

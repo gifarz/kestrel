@@ -175,12 +175,32 @@ export class KestrelLiveClient {
     return Number.isFinite(num) ? num : 0;
   }
 
-  async getWalletBalances(addr: string, ugnotFromAdena = 0): Promise<WalletBalances> {
-    const [kUSD, kBTC] = await Promise.all([
+  async getNativeUgnotRPC(addr: string): Promise<number> {
+    try {
+      const url = `${this.cfg.rpcUrl.replace(/\/$/, "")}/abci_query?path=%22auth/accounts/${encodeURIComponent(addr)}%22`;
+      const res = await fetch(url);
+      if (!res.ok) return 0;
+      const json = await res.json();
+      const b64: string | undefined = json?.result?.response?.ResponseBase?.Data;
+      if (!b64) return 0;
+      const decoded = atob(b64);
+      const parsed = JSON.parse(decoded);
+      const coins: string | undefined = parsed?.BaseAccount?.coins || parsed?.coins;
+      return parseUgnotBalance(coins);
+    } catch {
+      return 0;
+    }
+  }
+
+  async getWalletBalances(addr: string, ugnotFromAdena?: number): Promise<WalletBalances> {
+    const [kUSD, kBTC, rpcUgnot] = await Promise.all([
       this.getTokenBalance("kUSD", addr).catch(() => 0),
       this.getTokenBalance("kBTC", addr).catch(() => 0),
+      ugnotFromAdena !== undefined && ugnotFromAdena > 0
+        ? Promise.resolve(ugnotFromAdena)
+        : this.getNativeUgnotRPC(addr),
     ]);
-    return { ugnot: ugnotFromAdena, kUSD, kBTC };
+    return { ugnot: rpcUgnot, kUSD, kBTC };
   }
 
   async restoreAdenaSession(): Promise<{ address: string; ugnotBalance: number } | null> {
@@ -243,7 +263,13 @@ export class KestrelLiveClient {
       throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
     }
     await this.ensureOnyxNetwork();
-    const acc = await window.adena.GetAccount();
+    let acc = await window.adena.GetAccount();
+    if (!acc.data?.address) {
+      // Browser may have restarted with Adena locked or un-established; prompt unlock/establish seamlessly
+      await window.adena.AddEstablish("Kestrel CLOB DEX");
+      await this.ensureOnyxNetwork();
+      acc = await window.adena.GetAccount();
+    }
     const activeCaller = acc.data?.address || caller;
     const ugnot = parseUgnotBalance(acc.data?.coins);
     if (ugnot <= 0 && (acc.data?.status !== "ACTIVE" || !acc.data?.coins || ugnot === 0)) {
