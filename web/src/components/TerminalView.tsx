@@ -85,6 +85,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   );
 
   const [walletAddr, setWalletAddr] = useState<string>(LIVE_DEFAULT_VIEW_ADDR);
+  const [adenaAddr, setAdenaAddr] = useState<string | null>(null);
   const [adenaConnected, setAdenaConnected] = useState(false);
   const [nativeUgnot, setNativeUgnot] = useState<number | null>(null);
   const [walletBalances, setWalletBalances] = useState<WalletBalances>({ ugnot: 0, kUSD: 0, kBTC: 0 });
@@ -216,6 +217,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     const tryRestore = async () => {
       const session = await liveClient.restoreAdenaSession();
       if (!cancelled && session) {
+        setAdenaAddr(session.address);
         setWalletAddr(session.address);
         setNativeUgnot(session.ugnotBalance);
         setAdenaConnected(true);
@@ -305,10 +307,10 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
   const switchToLive = useCallback(() => {
     setMode("live");
-    if (!adenaConnected) setWalletAddr(LIVE_DEFAULT_VIEW_ADDR);
+    setWalletAddr(adenaConnected && adenaAddr ? adenaAddr : LIVE_DEFAULT_VIEW_ADDR);
     setMarketMenuOpen(false);
     setToast(null);
-  }, [adenaConnected]);
+  }, [adenaConnected, adenaAddr]);
 
   // Sync active Adena account / network changes when wallet events fire
   useEffect(() => {
@@ -317,6 +319,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       try {
         const acc = await window.adena?.GetAccount();
         if (acc?.data?.address) {
+          setAdenaAddr(acc.data.address);
           setWalletAddr(acc.data.address);
           setNativeUgnot(parseUgnotBalance(acc.data.coins));
         }
@@ -336,6 +339,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     setMarketMenuOpen(false);
     try {
       const { address, ugnotBalance } = await liveClient.connectAdena();
+      setAdenaAddr(address);
       setWalletAddr(address);
       setNativeUgnot(ugnotBalance);
       setAdenaConnected(true);
@@ -361,6 +365,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
   const handleDisconnectAdena = useCallback(() => {
     setAdenaConnected(false);
+    setAdenaAddr(null);
     setNativeUgnot(null);
     setWalletBalances({ ugnot: 0, kUSD: 0, kBTC: 0 });
     setWalletAddr(LIVE_DEFAULT_VIEW_ADDR);
@@ -1192,7 +1197,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       <WalletModal
         open={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
-        address={walletAddr}
+        address={adenaAddr || walletAddr}
         walletBalances={walletBalances}
         userState={userState}
         busy={busy}

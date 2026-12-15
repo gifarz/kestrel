@@ -124,6 +124,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navScrolled, setNavScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState("#home");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [tierTab, setTierTab] = useState<"regimes" | "orders">("regimes");
   const [previewMarketId, setPreviewMarketId] = useState("GNOT-kUSD");
@@ -135,10 +136,46 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   const [volRegime, setVolRegime] = useState<VolHookRegime>(() => sim.getVolRegime("GNOT-kUSD"));
 
   useEffect(() => {
-    const onScroll = () => setNavScrolled(window.scrollY > 24);
-    onScroll();
+    const sectionIds = ["home", "overview", "markets", "regimes", "architecture", "faq"];
+    let rafId = 0;
+
+    const updateActive = () => {
+      rafId = 0;
+      const y = window.scrollY;
+      setNavScrolled(y > 24);
+
+      if (y < 100) {
+        setActiveSection("#home");
+        return;
+      }
+
+      const nearBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 40;
+      if (nearBottom) {
+        setActiveSection("#faq");
+        return;
+      }
+
+      let current = "#home";
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= 160) {
+          current = `#${id}`;
+        }
+      }
+      setActiveSection(current);
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(updateActive);
+    };
+
+    updateActive();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {
@@ -170,13 +207,23 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   const priceDec = previewMarketId === "kBTC-kUSD" ? 2 : previewMarketId === "GNOT-kBTC" ? 6 : 4;
 
   const navLinks = [
-    { href: "#home", label: "Home", active: true },
+    { href: "#home", label: "Home" },
     { href: "#overview", label: "Overview" },
     { href: "#markets", label: "Markets" },
     { href: "#regimes", label: "VolGuard" },
     { href: "#architecture", label: "Architecture" },
     { href: "#faq", label: "FAQ" },
   ];
+
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    e.preventDefault();
+    setActiveSection(href);
+    const id = href.replace(/^#/, "");
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const regimeCards =
     tierTab === "regimes"
@@ -327,19 +374,23 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
             aria-label="Primary"
             className="hidden items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.04] p-1 md:flex"
           >
-            {navLinks.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition duration-200 ${
-                  item.active
-                    ? "bg-white font-semibold text-[#08080a]"
-                    : "text-[#9898a0] hover:bg-white/[0.06] hover:text-white"
-                }`}
-              >
-                {item.label}
-              </a>
-            ))}
+            {navLinks.map((item) => {
+              const isActive = activeSection === item.href;
+              return (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={(e) => handleNavClick(e, item.href)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition duration-200 ${
+                    isActive
+                      ? "bg-white font-semibold text-[#08080a]"
+                      : "text-[#9898a0] hover:bg-white/[0.06] hover:text-white"
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-3">
@@ -487,7 +538,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </section>
 
         {/* === 2. LIGHT WHITE SECTION: BUILT FOR GNOVM. VERIFIED ON-CHAIN. === */}
-        <section id="overview" className="bg-white py-20 text-[#09090b] sm:py-24">
+        <section id="overview" className="scroll-mt-20 bg-white py-20 text-[#09090b] sm:py-24">
           <div className="mx-auto max-w-[1240px] px-4">
             <RevealSection>
               <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
@@ -587,7 +638,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </section>
 
         {/* === 3. DARK SECTION: LIVE TERMINAL PREVIEW + TAGLINE REVEAL + INSTITUTIONAL SPEC CARDS === */}
-        <section id="markets" className="bg-[#08080a] py-20 text-white sm:py-28">
+        <section id="markets" className="scroll-mt-20 bg-[#08080a] py-20 text-white sm:py-28">
           <div className="mx-auto max-w-[1240px] px-4">
             <RevealSection>
               <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -724,7 +775,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
             <TaglineReveal text="Every tick, fill, and Go Hook executes deterministically on GnoVM and settles transparently on-chain." />
 
             {/* Fee Regimes & Execution Modes (Clean Institutional Spec Cards — Zero Fake Bars) */}
-            <div id="regimes" className="pt-4">
+            <div id="regimes" className="scroll-mt-24 pt-4">
               <RevealSection>
                 <div className="flex flex-col items-center text-center">
                   <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-[#a1a1aa] uppercase">
@@ -853,7 +904,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </section>
 
         {/* === 4. LIGHT WHITE SECTION: TRANSPARENCY & LIVE ONYX-1 CONTRACTS === */}
-        <section id="architecture" className="bg-white py-20 text-[#09090b] sm:py-24">
+        <section id="architecture" className="scroll-mt-20 bg-white py-20 text-[#09090b] sm:py-24">
           <div className="mx-auto max-w-[1240px] px-4">
             <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
               <RevealSection>
@@ -933,7 +984,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         </section>
 
         {/* === 5. DARK SECTION: FAQ + FINAL CTA === */}
-        <section id="faq" className="bg-[#08080a] py-20 text-white sm:py-24">
+        <section id="faq" className="scroll-mt-20 bg-[#08080a] py-20 text-white sm:py-24">
           <div className="mx-auto max-w-[920px] px-4">
             <RevealSection>
               <div className="text-center">
