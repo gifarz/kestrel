@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { X, Droplets, ArrowDownToLine, ArrowUpFromLine, ExternalLink, AlertTriangle } from "lucide-react";
+import {
+  X,
+  Droplets,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  ExternalLink,
+  AlertTriangle,
+  Loader2,
+} from "lucide-react";
 import { ONYX_FAUCET_URL, type WalletBalances } from "../lib/gnoClient";
 import { PRICE_SCALE, assetLabel, fmtScaled, type ConnectionMode, type UserState } from "../lib/types";
 
@@ -32,6 +40,30 @@ export function VaultModal({
 }: VaultModalProps) {
   const [asset, setAsset] = useState("ugnot");
   const [amount, setAmount] = useState("10");
+  const [pendingFaucet, setPendingFaucet] = useState<"kUSD" | "kBTC" | null>(null);
+  const [pendingOp, setPendingOp] = useState<"deposit" | "withdraw" | null>(null);
+
+  const handleFaucetClick = async (symbol: "kUSD" | "kBTC") => {
+    setPendingFaucet(symbol);
+    try {
+      await onFaucet(symbol);
+    } finally {
+      setPendingFaucet(null);
+    }
+  };
+
+  const handleVaultOp = async (op: "deposit" | "withdraw") => {
+    setPendingOp(op);
+    try {
+      if (op === "deposit") {
+        await onDeposit(asset, amtScaled);
+      } else {
+        await onWithdraw(asset, amtScaled);
+      }
+    } finally {
+      setPendingOp(null);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -130,20 +162,52 @@ export function VaultModal({
             <button
               type="button"
               disabled={busy}
-              onClick={() => onFaucet("kUSD")}
-              className="pro-btn-outline py-2 text-xs font-semibold text-white"
+              onClick={() => handleFaucetClick("kUSD")}
+              className={`pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold transition ${
+                pendingFaucet === "kUSD"
+                  ? "border-white/50 bg-white/10 text-white"
+                  : "text-white disabled:opacity-50"
+              }`}
             >
-              +10,000 kUSD
+              {pendingFaucet === "kUSD" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  {mode === "live" ? "Minting kUSD..." : "Crediting..."}
+                </>
+              ) : (
+                "+10,000 kUSD"
+              )}
             </button>
             <button
               type="button"
               disabled={busy}
-              onClick={() => onFaucet("kBTC")}
-              className="pro-btn-outline py-2 text-xs font-semibold text-white"
+              onClick={() => handleFaucetClick("kBTC")}
+              className={`pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold transition ${
+                pendingFaucet === "kBTC"
+                  ? "border-white/50 bg-white/10 text-white"
+                  : "text-white disabled:opacity-50"
+              }`}
             >
-              +1.0 kBTC
+              {pendingFaucet === "kBTC" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  {mode === "live" ? "Minting kBTC..." : "Crediting..."}
+                </>
+              ) : (
+                "+1.0 kBTC"
+              )}
             </button>
           </div>
+          {pendingFaucet && (
+            <div className="mt-2 flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-[#d4d4d8]">
+              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-white" />
+              <span>
+                {mode === "live"
+                  ? `Confirm in Adena · Minting ${pendingFaucet} + Depositing to Escrow Vault...`
+                  : `Crediting ${pendingFaucet} to Sandbox Vault...`}
+              </span>
+            </div>
+          )}
           {mode === "live" && adenaConnected && nativeUgnot !== null && nativeUgnot <= 0 && (
             <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
@@ -200,18 +264,34 @@ export function VaultModal({
             <button
               type="button"
               disabled={busy || amtScaled <= 0}
-              onClick={() => onDeposit(asset, amtScaled)}
+              onClick={() => handleVaultOp("deposit")}
               className="pro-btn-white flex items-center justify-center gap-1.5 py-2 text-xs font-semibold disabled:opacity-50"
             >
-              <ArrowDownToLine className="h-3.5 w-3.5" /> Deposit
+              {pendingOp === "deposit" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Depositing...
+                </>
+              ) : (
+                <>
+                  <ArrowDownToLine className="h-3.5 w-3.5" /> Deposit
+                </>
+              )}
             </button>
             <button
               type="button"
               disabled={busy || amtScaled <= 0}
-              onClick={() => onWithdraw(asset, amtScaled)}
+              onClick={() => handleVaultOp("withdraw")}
               className="pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold disabled:opacity-50"
             >
-              <ArrowUpFromLine className="h-3.5 w-3.5" /> Withdraw
+              {pendingOp === "withdraw" ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Withdrawing...
+                </>
+              ) : (
+                <>
+                  <ArrowUpFromLine className="h-3.5 w-3.5" /> Withdraw
+                </>
+              )}
             </button>
           </div>
         </div>

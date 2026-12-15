@@ -54,16 +54,19 @@ const TIF_POST_ONLY = 3; // ALO (never crosses existing user orders)
 // Per-market sizing & spread ladder (% offsets from reference price)
 const MARKET_PROFILES = {
   "GNOT-kUSD": {
-    qtyPerLevel: 8_000_000, // 8 GNOT per level (5 levels = 40 GNOT)
-    offsetsBps: [60, 140, 240, 380, 550],
+    qtyPerLevel: 5_000_000, // 5 GNOT per ask level (6 levels = 30 GNOT)
+    bidQtyPerLevel: 25_000_000, // 25 GNOT per bid level (deep kUSD bids!)
+    offsetsBps: [50, 120, 210, 320, 460, 620],
   },
   "kBTC-kUSD": {
-    qtyPerLevel: 25_000, // 0.025 kBTC per level (~$1,150/level)
-    offsetsBps: [40, 100, 180, 280, 420],
+    qtyPerLevel: 250_000, // 0.25 kBTC per level (~$11,500/level, 6 levels = ~$70k/side!)
+    bidQtyPerLevel: 250_000,
+    offsetsBps: [35, 85, 150, 240, 350, 500],
   },
   "GNOT-kBTC": {
-    qtyPerLevel: 10_000_000, // 10 GNOT per level
-    offsetsBps: [80, 180, 300, 450, 650],
+    qtyPerLevel: 5_000_000, // 5 GNOT per ask level
+    bidQtyPerLevel: 20_000_000, // 20 GNOT per bid level
+    offsetsBps: [80, 180, 300, 450, 650, 850],
   },
 };
 
@@ -179,8 +182,8 @@ async function ensureVaultBalance(vaultBalances, asset, requiredScaled) {
   }
 
   if (asset === "ugnot") {
-    // Deposit needed GNOT from keeper wallet into DEX escrow
-    const depositAmt = Math.min(200_000_000, Math.max(deficit, 25_000_000)); // cap 200 GNOT per top-up
+    // Deposit needed GNOT from keeper wallet into DEX escrow (keep ~5 GNOT gas reserve)
+    const depositAmt = Math.min(18_000_000, Math.max(deficit, 10_000_000));
     console.log(`  [TOP-UP] Vault GNOT low (avail=${avail}, need=${requiredScaled}). Depositing ${depositAmt}ugnot...`);
     const dep = broadcastCall(DEX_PKG, "DepositGNOT", [], `${depositAmt}ugnot`);
     if (dep.ok && !DRY_RUN) {
@@ -278,6 +281,7 @@ async function runCycle() {
     }
 
     if (needBids) {
+      const bidQty = profile.bidQtyPerLevel || profile.qtyPerLevel;
       const anchor = bestBid > 0 ? bestBid : lowestPlacedAsk > 0 ? lowestPlacedAsk : refPrice;
       const bidPrices = [];
       for (const bps of profile.offsetsBps) {
@@ -289,7 +293,7 @@ async function runCycle() {
       }
       const toPlace = bidPrices.slice(0, Math.max(1, MIN_LEVELS + 1 - bids.length));
       if (toPlace.length > 0) {
-        const neededQuote = toPlace.reduce((sum, p) => sum + Math.ceil((p * profile.qtyPerLevel) / 1e6), 0);
+        const neededQuote = toPlace.reduce((sum, p) => sum + Math.ceil((p * bidQty) / 1e6), 0);
         const okBal = await ensureVaultBalance(vault, m.quoteAsset, neededQuote);
         if (okBal) {
           console.log(`  -> Placing ${toPlace.length} post-only BID levels on ${m.id}...`);
@@ -298,11 +302,11 @@ async function runCycle() {
               m.id,
               String(SIDE_BID),
               String(p),
-              String(profile.qtyPerLevel),
+              String(bidQty),
               String(TIF_POST_ONLY),
             ]);
             if (r.ok && !DRY_RUN && vault[m.quoteAsset]) {
-              const cost = Math.ceil((p * profile.qtyPerLevel) / 1e6);
+              const cost = Math.ceil((p * bidQty) / 1e6);
               vault[m.quoteAsset].available = Math.max(0, vault[m.quoteAsset].available - cost);
             }
           }
