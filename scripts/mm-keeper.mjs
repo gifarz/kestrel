@@ -39,9 +39,9 @@ const CFG = {
   keyName: process.env.KESTREL_KEY_NAME || "kestrel_deployer",
   keyPass: process.env.KESTREL_KEY_PASS || "kestrel-testnet",
   mmAddr: process.env.KESTREL_MM_ADDR || "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4",
-  gasFee: process.env.KESTREL_GAS_FEE || "1000000ugnot",
+  gasFee: process.env.KESTREL_GAS_FEE || "500000ugnot",
   gasWanted: process.env.KESTREL_GAS_WANTED || "35000000",
-  maxDeposit: process.env.KESTREL_MAX_DEPOSIT || "5000000ugnot",
+  maxDeposit: process.env.KESTREL_MAX_DEPOSIT || "1500000ugnot",
 };
 
 const DEX_PKG = `gno.land/r/${CFG.namespace}/dex`;
