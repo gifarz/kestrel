@@ -31,7 +31,13 @@ import { TerminalGuideModal } from "./TerminalGuideModal";
 import { AiCopilotPanel } from "./AiCopilotPanel";
 import { CommandPalette } from "./CommandPalette";
 import { OnChainProofModal } from "./OnChainProofModal";
-import { DEFAULT_LIVE_CONFIG, KestrelLiveClient, LIVE_DEFAULT_VIEW_ADDR } from "../lib/gnoClient";
+import {
+  DEFAULT_LIVE_CONFIG,
+  KestrelLiveClient,
+  LIVE_DEFAULT_VIEW_ADDR,
+  ONYX_FAUCET_URL,
+  parseUgnotBalance,
+} from "../lib/gnoClient";
 import { KestrelSimEngine } from "../lib/simEngine";
 import {
   assetLabel,
@@ -78,6 +84,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
 
   const [walletAddr, setWalletAddr] = useState<string>(LIVE_DEFAULT_VIEW_ADDR);
   const [adenaConnected, setAdenaConnected] = useState(false);
+  const [nativeUgnot, setNativeUgnot] = useState<number | null>(null);
   const [activeMarketId, setActiveMarketId] = useState(initialMarketId);
   const [marketMenuOpen, setMarketMenuOpen] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>("candles");
@@ -247,14 +254,45 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     setToast(null);
   }, [adenaConnected]);
 
+  // Sync active Adena account / network changes when wallet events fire
+  useEffect(() => {
+    if (!adenaConnected || !window.adena?.On) return;
+    const syncAccount = async () => {
+      try {
+        const acc = await window.adena?.GetAccount();
+        if (acc?.data?.address) {
+          setWalletAddr(acc.data.address);
+          setNativeUgnot(parseUgnotBalance(acc.data.coins));
+        }
+      } catch {
+        // ignore transient wallet sync failure
+      }
+    };
+    window.adena.On("changedAccount", () => {
+      void syncAccount();
+    });
+    window.adena.On("changedNetwork", () => {
+      void syncAccount();
+    });
+  }, [adenaConnected]);
+
   const handleConnectAdena = async () => {
     setMarketMenuOpen(false);
     try {
-      const addr = await liveClient.connectAdena();
-      setWalletAddr(addr);
+      const { address, ugnotBalance } = await liveClient.connectAdena();
+      setWalletAddr(address);
+      setNativeUgnot(ugnotBalance);
       setAdenaConnected(true);
       setMode("live");
-      showToast("ok", `Adena connected: ${addr.slice(0, 10)}...${addr.slice(-6)}`);
+      if (ugnotBalance <= 0) {
+        showToast(
+          "err",
+          `Connected ${address.slice(0, 8)}...${address.slice(-4)} on onyx-1 with 0 GNOT. Claim testnet GNOT at ${ONYX_FAUCET_URL} for gas/deposit.`,
+          true
+        );
+      } else {
+        showToast("ok", `Adena connected on onyx-1: ${address.slice(0, 10)}...${address.slice(-6)}`);
+      }
     } catch (err) {
       showToast("err", (err as Error).message, true);
     }
@@ -268,7 +306,15 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       showToast("ok", msg);
     } catch (err) {
       const msg = (err as Error).message;
-      showToast("err", msg, msg.toLowerCase().includes("adena"));
+      const lower = msg.toLowerCase();
+      showToast(
+        "err",
+        msg,
+        lower.includes("adena") ||
+          lower.includes("faucet.gno.land") ||
+          lower.includes("0 gnot") ||
+          lower.includes("invalidpubkey")
+      );
     } finally {
       setBusy(false);
     }
@@ -1052,6 +1098,8 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         userState={userState}
         mode={mode}
         busy={busy}
+        adenaConnected={adenaConnected}
+        nativeUgnot={nativeUgnot}
         onFaucet={handleFaucet}
         onDeposit={handleDeposit}
         onWithdraw={handleWithdraw}

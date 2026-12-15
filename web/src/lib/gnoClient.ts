@@ -16,6 +16,7 @@ export interface LiveConfig {
 
 export const LIVE_DEX_ADDRESS = "g12w4ave48n0z6ge00fm64jvdjah5365rznvns2a";
 export const LIVE_DEFAULT_VIEW_ADDR = "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4";
+export const ONYX_FAUCET_URL = "https://faucet.gno.land";
 
 export const DEFAULT_LIVE_CONFIG: LiveConfig = {
   rpcUrl: "https://rpc.onyx.testnets.gno.land",
@@ -23,20 +24,40 @@ export const DEFAULT_LIVE_CONFIG: LiveConfig = {
   chainId: "onyx-1",
 };
 
+export interface AdenaMessage {
+  type: "/vm.m_call";
+  value: {
+    caller: string;
+    send: string;
+    pkg_path: string;
+    func: string;
+    args: string[];
+    max_deposit?: string;
+  };
+}
+
 interface AdenaApi {
-  AddEstablish: (name: string) => Promise<{ status: string; message?: string }>;
-  GetAccount: () => Promise<{ status: string; data?: { address: string; coins: string } }>;
+  AddEstablish: (name: string) => Promise<{ status: string; message?: string; code?: number }>;
+  GetAccount: () => Promise<{
+    status: string;
+    message?: string;
+    data?: {
+      address: string;
+      coins: string;
+      chainId?: string;
+      status?: string;
+      publicKey?: unknown;
+    };
+  }>;
+  SwitchNetwork?: (chainId: string) => Promise<{ status: string; message?: string; code?: number }>;
+  AddNetwork?: (params: {
+    chainId: string;
+    chainName: string;
+    rpcUrl: string;
+  }) => Promise<{ status: string; message?: string; code?: number }>;
+  On?: (eventName: string, callback: (arg: string) => void) => void;
   DoContract: (params: {
-    messages: Array<{
-      type: "/vm.m_call";
-      value: {
-        caller: string;
-        send: string;
-        pkg_path: string;
-        func: string;
-        args: string[];
-      };
-    }>;
+    messages: AdenaMessage[];
     gasFee: number;
     gasWanted: number;
     memo?: string;
@@ -47,6 +68,17 @@ declare global {
   interface Window {
     adena?: AdenaApi;
   }
+}
+
+export function parseUgnotBalance(coins?: string): number {
+  if (!coins) return 0;
+  for (const part of coins.split(",")) {
+    const m = part.trim().match(/^(\d+)\s*ugnot$/i);
+    if (m) {
+      return parseInt(m[1], 10) || 0;
+    }
+  }
+  return 0;
 }
 
 function toHex(str: string): string {
@@ -125,29 +157,71 @@ export class KestrelLiveClient {
     return JSON.parse(raw);
   }
 
-  async connectAdena(): Promise<string> {
+  async ensureOnyxNetwork(): Promise<void> {
+    if (!window.adena?.SwitchNetwork) return;
+    try {
+      const switched = await window.adena.SwitchNetwork(this.cfg.chainId);
+      if (switched.status !== "success" && window.adena.AddNetwork) {
+        const added = await window.adena.AddNetwork({
+          chainId: this.cfg.chainId,
+          chainName: "Gno.land Onyx Testnet",
+          rpcUrl: this.cfg.rpcUrl,
+        });
+        if (added.status === "success") {
+          await window.adena.SwitchNetwork(this.cfg.chainId);
+        }
+      }
+    } catch {
+      // Ignore redundant switch/network errors if Adena is already on onyx-1
+    }
+  }
+
+  async connectAdena(): Promise<{ address: string; ugnotBalance: number }> {
     if (!window.adena) {
       throw new Error("Adena wallet extension not detected. Install from adena.app or use Simulation Mode.");
     }
     await window.adena.AddEstablish("Kestrel CLOB DEX");
+    await this.ensureOnyxNetwork();
     const acc = await window.adena.GetAccount();
     if (!acc.data?.address) {
       throw new Error("Could not read address from Adena wallet.");
     }
-    return acc.data.address;
+    return {
+      address: acc.data.address,
+      ugnotBalance: parseUgnotBalance(acc.data.coins),
+    };
   }
 
-  async callContract(caller: string, pkgPath: string, func: string, args: string[], send = "", gasWanted = 15_000_000) {
+  async callMessages(
+    caller: string,
+    messages: Array<{ pkgPath: string; func: string; args: string[]; send?: string; maxDeposit?: string }>,
+    gasWanted = 15_000_000
+  ): Promise<string> {
     if (!window.adena) {
       throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
     }
+    await this.ensureOnyxNetwork();
+    const acc = await window.adena.GetAccount();
+    const activeCaller = acc.data?.address || caller;
+    const ugnot = parseUgnotBalance(acc.data?.coins);
+    if (ugnot <= 0 && (acc.data?.status !== "ACTIVE" || !acc.data?.coins || ugnot === 0)) {
+      throw new Error(
+        `Your Adena wallet has 0 GNOT on ${this.cfg.chainId}. An unfunded account has no on-chain pubkey yet (causing /std.InvalidPubKeyError). Claim free testnet GNOT at ${ONYX_FAUCET_URL} first, or switch to Sandbox Mode.`
+      );
+    }
+
     const resp = await window.adena.DoContract({
-      messages: [
-        {
-          type: "/vm.m_call",
-          value: { caller, send, pkg_path: pkgPath, func, args },
+      messages: messages.map((m) => ({
+        type: "/vm.m_call",
+        value: {
+          caller: activeCaller,
+          send: m.send ?? "",
+          max_deposit: m.maxDeposit ?? "5000000ugnot",
+          pkg_path: m.pkgPath,
+          func: m.func,
+          args: m.args,
         },
-      ],
+      })),
       gasFee: 1_000_000,
       gasWanted,
       memo: "Kestrel CLOB",
@@ -156,6 +230,10 @@ export class KestrelLiveClient {
       throw new Error(resp.message || "Adena transaction rejected");
     }
     return resp.data?.hash || "submitted";
+  }
+
+  async callContract(caller: string, pkgPath: string, func: string, args: string[], send = "", gasWanted = 15_000_000) {
+    return this.callMessages(caller, [{ pkgPath, func, args, send }], gasWanted);
   }
 
   faucet(caller: string, symbol: "kUSD" | "kBTC") {
@@ -171,7 +249,18 @@ export class KestrelLiveClient {
   }
 
   depositToken(caller: string, symbol: string, amount: number) {
-    return this.callContract(caller, this.dexPkg, "DepositToken", [symbol, String(amount)]);
+    return this.callMessages(caller, [
+      {
+        pkgPath: this.tokensPkg,
+        func: "Approve",
+        args: [symbol, LIVE_DEX_ADDRESS, String(amount)],
+      },
+      {
+        pkgPath: this.dexPkg,
+        func: "DepositToken",
+        args: [symbol, String(amount)],
+      },
+    ]);
   }
 
   withdrawToken(caller: string, symbol: string, amount: number) {

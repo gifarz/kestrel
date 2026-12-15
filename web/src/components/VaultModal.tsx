@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { X, Droplets, ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
+import { X, Droplets, ArrowDownToLine, ArrowUpFromLine, ExternalLink, AlertTriangle } from "lucide-react";
+import { ONYX_FAUCET_URL } from "../lib/gnoClient";
 import { PRICE_SCALE, assetLabel, fmtScaled, type ConnectionMode, type UserState } from "../lib/types";
 
 interface VaultModalProps {
@@ -8,12 +9,25 @@ interface VaultModalProps {
   userState: UserState;
   mode: ConnectionMode;
   busy: boolean;
+  adenaConnected?: boolean;
+  nativeUgnot?: number | null;
   onFaucet: (symbol: "kUSD" | "kBTC") => Promise<void>;
   onDeposit: (asset: string, amountScaled: number) => Promise<void>;
   onWithdraw: (asset: string, amountScaled: number) => Promise<void>;
 }
 
-export function VaultModal({ open, onClose, userState, mode, busy, onFaucet, onDeposit, onWithdraw }: VaultModalProps) {
+export function VaultModal({
+  open,
+  onClose,
+  userState,
+  mode,
+  busy,
+  adenaConnected = false,
+  nativeUgnot = null,
+  onFaucet,
+  onDeposit,
+  onWithdraw,
+}: VaultModalProps) {
   const [asset, setAsset] = useState("ugnot");
   const [amount, setAmount] = useState("10");
 
@@ -100,6 +114,37 @@ export function VaultModal({ open, onClose, userState, mode, busy, onFaucet, onD
               +1.0 kBTC
             </button>
           </div>
+          {mode === "live" && adenaConnected && nativeUgnot !== null && nativeUgnot <= 0 && (
+            <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <div>
+                Your Adena wallet has <strong className="text-white">0 GNOT</strong> on{" "}
+                <code className="text-amber-300">onyx-1</code>. An unfunded address triggers{" "}
+                <code className="text-amber-300">/std.InvalidPubKeyError</code>.{" "}
+                <a
+                  href={ONYX_FAUCET_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-white underline decoration-amber-400/60 underline-offset-2 hover:text-amber-300"
+                >
+                  Get free onyx-1 GNOT at faucet.gno.land <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            </div>
+          )}
+          {mode === "live" && !(adenaConnected && nativeUgnot !== null && nativeUgnot <= 0) && (
+            <p className="mt-2 text-[11px] text-[#787880]">
+              Requires testnet GNOT on <code className="text-[#a1a1aa]">onyx-1</code> for gas &amp; storage deposit ·{" "}
+              <a
+                href={ONYX_FAUCET_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[#d4d4d8] underline decoration-white/25 underline-offset-2 hover:text-white"
+              >
+                Get GNOT <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            </p>
+          )}
         </div>
 
         <div className="space-y-3 border-t border-white/[0.08] pt-4">
