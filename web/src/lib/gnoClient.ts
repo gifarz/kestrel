@@ -359,13 +359,21 @@ export class KestrelLiveClient {
   }
 
   placeGrid(caller: string, marketId: string, lower: number, upper: number, levels: number, qtyPerLevel: number) {
-    return this.callContract(caller, this.dexPkg, "PlaceGridOrders", [
-      marketId,
-      String(lower),
-      String(upper),
-      String(levels),
-      String(qtyPerLevel),
-    ]);
+    // Each resting order in the AVL book uses ~0.73 GNOT refundable storage deposit (~7.2 KB)
+    const maxDepositUgnot = Math.max(5_000_000, levels * 1_000_000);
+    const gasWanted = Math.min(80_000_000, Math.max(25_000_000, levels * 5_000_000));
+    return this.callMessages(
+      caller,
+      [
+        {
+          pkgPath: this.dexPkg,
+          func: "PlaceGridOrders",
+          args: [marketId, String(lower), String(upper), String(levels), String(qtyPerLevel)],
+          maxDeposit: `${maxDepositUgnot}ugnot`,
+        },
+      ],
+      gasWanted
+    );
   }
 
   cancelOrder(caller: string, marketId: string, orderId: number) {
