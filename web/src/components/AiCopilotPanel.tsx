@@ -22,6 +22,7 @@ interface AiCopilotPanelProps {
   priceDecimals: number;
   busy: boolean;
   mode: ConnectionMode;
+  chainId?: string;
   adenaConnected: boolean;
   nativeUgnot: number | null;
   onConnectAdena: () => void;
@@ -42,6 +43,7 @@ export function AiCopilotPanel({
   priceDecimals,
   busy,
   mode,
+  chainId = "onyx-1",
   adenaConnected,
   nativeUgnot,
   onConnectAdena,
@@ -170,7 +172,7 @@ export function AiCopilotPanel({
               </span>
             </div>
             <div className="text-[10.5px] text-[#8e8e96]">
-              Live inventory-skewed 1-TX Grid quote computed from onyx-1 L2 depth &amp; VolGuard EWMA
+              Live inventory-skewed 1-TX Grid quote computed from {mode === "sim" ? "Sandbox" : chainId} L2 depth &amp; VolGuard EWMA
             </div>
           </div>
         </div>
@@ -273,7 +275,7 @@ export function AiCopilotPanel({
                   Open Deposit / Vault ↗
                 </button>
               )}
-              {nativeStorageShort && (
+              {nativeStorageShort && chainId !== "gnoland-1" && (
                 <a
                   href={ONYX_FAUCET_URL}
                   target="_blank"

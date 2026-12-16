@@ -30,8 +30,8 @@ interface SimMarket {
   volState: VolHookRegime;
 }
 
-const DEMO_TRADER = "g1kestrel0demo0trader0onyx0testnet0000001";
-const MM_BOT = "g1volguard0marketmaker0realm0onyx0000009";
+const DEMO_TRADER = "g1kestrel0demo0trader0sandbox000000000001";
+const MM_BOT = "g1volguard0marketmaker0realm0sandbox0009";
 
 function calcQuote(price: number, qty: number): number {
   return Math.floor((price * qty) / PRICE_SCALE);

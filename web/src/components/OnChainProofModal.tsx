@@ -7,6 +7,9 @@ interface OnChainProofModalProps {
   onClose: () => void;
   liveClient: KestrelLiveClient;
   namespace: string;
+  chainId?: string;
+  rpcUrl?: string;
+  explorerBase?: string;
   marketId: string;
   rpcHeight: number | null;
   rpcLatencyMs: number | null;
@@ -17,6 +20,9 @@ export function OnChainProofModal({
   onClose,
   liveClient,
   namespace,
+  chainId = "onyx-1",
+  rpcUrl = "https://rpc.onyx.testnets.gno.land",
+  explorerBase = "https://onyx.testnets.gno.land",
   marketId,
   rpcHeight,
   rpcLatencyMs,
@@ -49,7 +55,8 @@ export function OnChainProofModal({
 
   if (!open) return null;
 
-  const gnokeyCmd = `gnokey maketx call -pkgpath "gno.land/r/${namespace}/dex" -func "PlaceGridOrders" -args "${marketId}" -args "1900000" -args "2100000" -args "6" -args "2000000" -gas-fee 1000000ugnot -gas-wanted 15000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443 <your-key>`;
+  const rpcHost = rpcUrl.replace(/^https?:\/\//, "");
+  const gnokeyCmd = `gnokey maketx call -pkgpath "gno.land/r/${namespace}/dex" -func "PlaceGridOrders" -args "${marketId}" -args "1900000" -args "2100000" -args "6" -args "2000000" -gas-fee 1000000ugnot -gas-wanted 15000000 -broadcast -chainid ${chainId} -remote ${rpcUrl}:443 <your-key>`;
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(gnokeyCmd);
@@ -72,7 +79,7 @@ export function OnChainProofModal({
           <div>
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-[#22c55e]" />
-              <h3 className="text-base font-semibold text-white">Live onyx-1 On-Chain Proof &amp; Solvency</h3>
+              <h3 className="text-base font-semibold text-white">Live {chainId} On-Chain Proof &amp; Solvency</h3>
             </div>
             <p className="mt-0.5 text-xs text-[#8e8e96]">
               Direct ABCI <code className="text-white">vm/qrender</code> output from{" "}
@@ -96,7 +103,7 @@ export function OnChainProofModal({
             <div className="font-mono-num mt-0.5 font-semibold text-[#22c55e]">CheckSolvency() OK</div>
           </div>
           <div className="rounded-lg border border-white/[0.08] bg-[#08080a] p-2.5">
-            <div className="text-[10px] text-[#71717a]">onyx-1 Block Height</div>
+            <div className="text-[10px] text-[#71717a]">{chainId} Block Height</div>
             <div className="font-mono-num mt-0.5 font-semibold text-white">
               {rpcHeight ? `#${rpcHeight.toLocaleString()}` : "Synced"}
             </div>
@@ -122,7 +129,7 @@ export function OnChainProofModal({
                 <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} /> Refresh
               </button>
               <a
-                href={`https://onyx.testnets.gno.land/r/${namespace}/dex:${marketId}`}
+                href={`${explorerBase}/r/${namespace}/dex:${marketId}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-[10.5px] font-medium text-white hover:underline"
@@ -132,7 +139,7 @@ export function OnChainProofModal({
             </div>
           </div>
           <pre className="font-mono-num max-h-52 overflow-auto rounded-lg border border-white/[0.08] bg-[#060608] p-3 text-[10.5px] leading-relaxed whitespace-pre-wrap text-[#d4d4d8]">
-            {loading ? "Querying rpc.onyx.testnets.gno.land/abci_query?path=vm/qrender..." : renderOutput.slice(0, 2400)}
+            {loading ? `Querying ${rpcHost}/abci_query?path=vm/qrender...` : renderOutput.slice(0, 2400)}
           </pre>
         </div>
 

@@ -33,10 +33,11 @@ import { AiCopilotPanel } from "./AiCopilotPanel";
 import { CommandPalette } from "./CommandPalette";
 import { OnChainProofModal } from "./OnChainProofModal";
 import {
-  DEFAULT_LIVE_CONFIG,
   KestrelLiveClient,
   LIVE_DEFAULT_VIEW_ADDR,
+  MAINNET_CONFIG,
   ONYX_FAUCET_URL,
+  TESTNET_CONFIG,
   parseUgnotBalance,
   type WalletBalances,
 } from "../lib/gnoClient";
@@ -46,6 +47,7 @@ import {
   assetLabel,
   fmtScaled,
   type ConnectionMode,
+  type LiveNetwork,
   type MarketInfo,
   type OrderSide,
   type OrderTIF,
@@ -77,13 +79,18 @@ interface ToastState {
 export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: TerminalViewProps) {
   const sim = useMemo(() => new KestrelSimEngine(), []);
   const [mode, setMode] = useState<ConnectionMode>("live");
-  const [rpcUrl] = useState(DEFAULT_LIVE_CONFIG.rpcUrl);
-  const [namespace] = useState(DEFAULT_LIVE_CONFIG.namespace);
+  const [network, setNetwork] = useState<LiveNetwork>(() => {
+    try {
+      return window.localStorage.getItem("kestrel_live_network") === "mainnet" ? "mainnet" : "testnet";
+    } catch {
+      return "testnet";
+    }
+  });
+  const activeConfig = network === "mainnet" ? MAINNET_CONFIG : TESTNET_CONFIG;
+  const { rpcUrl, namespace, chainId, explorerBase } = activeConfig;
+  const explorerHost = explorerBase.replace(/^https?:\/\//, "");
 
-  const liveClient = useMemo(
-    () => new KestrelLiveClient({ rpcUrl, namespace, chainId: "onyx-1" }),
-    [rpcUrl, namespace]
-  );
+  const liveClient = useMemo(() => new KestrelLiveClient(activeConfig), [activeConfig]);
 
   const savedAdena = useMemo(() => {
     try {
@@ -216,9 +223,18 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         }
       }
     } catch (err) {
-      showToast("err", `Live RPC error: ${(err as Error).message}`);
+      const msg = (err as Error).message || "";
+      if (network === "mainnet" && msg.includes("InvalidPkgPathError")) {
+        showToast(
+          "err",
+          "gnoland-1 Mainnet contracts are in GPAS activation review (gpas.gno.land). Use onyx-1 or Sandbox while GPAS completes.",
+          true
+        );
+      } else {
+        showToast("err", `Live RPC error: ${msg}`);
+      }
     }
-  }, [mode, activeMarketId, sim, liveClient, walletAddr, adenaConnected, showToast]);
+  }, [mode, network, activeMarketId, sim, liveClient, walletAddr, adenaConnected, showToast]);
 
   // Silently re-sync Adena session across tab close / browser restart / unlock
   useEffect(() => {
@@ -341,12 +357,24 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
     showToast("ok", "Sandbox Mode active — instant local execution with funded balances");
   }, [sim.traderAddress, showToast]);
 
-  const switchToLive = useCallback(() => {
-    setMode("live");
-    setWalletAddr(adenaConnected && adenaAddr ? adenaAddr : LIVE_DEFAULT_VIEW_ADDR);
-    setMarketMenuOpen(false);
-    setToast(null);
-  }, [adenaConnected, adenaAddr]);
+  const switchToNetwork = useCallback(
+    (target: LiveNetwork) => {
+      setNetwork(target);
+      setMode("live");
+      setWalletAddr(adenaConnected && adenaAddr ? adenaAddr : LIVE_DEFAULT_VIEW_ADDR);
+      setMarketMenuOpen(false);
+      setToast(null);
+      try {
+        window.localStorage.setItem("kestrel_live_network", target);
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [adenaConnected, adenaAddr]
+  );
+
+  const switchToMainnet = useCallback(() => switchToNetwork("mainnet"), [switchToNetwork]);
+  const switchToTestnet = useCallback(() => switchToNetwork("testnet"), [switchToNetwork]);
 
   // Sync active Adena account / network changes when wallet events fire
   useEffect(() => {
@@ -394,11 +422,13 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       if (ugnotBalance <= 0) {
         showToast(
           "err",
-          `Connected ${address.slice(0, 8)}...${address.slice(-4)} on onyx-1 with 0 GNOT. Claim testnet GNOT at ${ONYX_FAUCET_URL} for gas/deposit.`,
+          chainId === "gnoland-1"
+            ? `Connected ${address.slice(0, 8)}...${address.slice(-4)} on gnoland-1 with 0 GNOT. Fund wallet with native GNOT for gas/deposit.`
+            : `Connected ${address.slice(0, 8)}...${address.slice(-4)} on onyx-1 with 0 GNOT. Claim testnet GNOT at ${ONYX_FAUCET_URL} for gas/deposit.`,
           true
         );
       } else {
-        showToast("ok", `Adena connected on onyx-1: ${address.slice(0, 10)}...${address.slice(-6)}`);
+        showToast("ok", `Adena connected on ${chainId}: ${address.slice(0, 10)}...${address.slice(-6)}`);
       }
     } catch (err) {
       showToast("err", (err as Error).message, true);
@@ -432,7 +462,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         }, 2200);
       }
     } catch (err) {
-      const msg = formatChainError((err as Error).message);
+      const msg = formatChainError((err as Error).message, chainId);
       const lower = msg.toLowerCase();
       showToast(
         "err",
@@ -454,9 +484,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       if (mode === "sim") {
         return sim.placeLimit(activeMarketId, side, priceScaled, qtyScaled, tif);
       }
-      if (!adenaConnected) throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
+      if (!adenaConnected) throw new Error(`Adena wallet is required to sign live ${chainId} transactions.`);
       await liveClient.placeLimit(walletAddr, activeMarketId, side, priceScaled, qtyScaled, tif);
-      return "Limit order broadcast to onyx-1";
+      return `Limit order broadcast to ${chainId}`;
     });
 
   const handlePlaceMarket = (side: OrderSide, qtyScaled: number) =>
@@ -464,9 +494,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       if (mode === "sim") {
         return sim.placeMarket(activeMarketId, side, qtyScaled);
       }
-      if (!adenaConnected) throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
+      if (!adenaConnected) throw new Error(`Adena wallet is required to sign live ${chainId} transactions.`);
       await liveClient.placeMarket(walletAddr, activeMarketId, side, qtyScaled);
-      return "Market order broadcast to onyx-1";
+      return `Market order broadcast to ${chainId}`;
     });
 
   const handlePlaceGrid = (lowerScaled: number, upperScaled: number, levels: number, qtyScaled: number) =>
@@ -476,9 +506,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         setMission((m) => ({ ...m, grid: true }));
         return res;
       }
-      if (!adenaConnected) throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
+      if (!adenaConnected) throw new Error(`Adena wallet is required to sign live ${chainId} transactions.`);
       await liveClient.placeGrid(walletAddr, activeMarketId, lowerScaled, upperScaled, levels, qtyScaled);
-      return `1-TX Atomic Grid (${levels} levels) broadcast to onyx-1`;
+      return `1-TX Atomic Grid (${levels} levels) broadcast to ${chainId}`;
     });
 
   const handleCancel = (marketId: string, orderId: number) =>
@@ -489,18 +519,18 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       }
       if (!adenaConnected) throw new Error("Connect Adena to cancel live orders.");
       await liveClient.cancelOrder(walletAddr, marketId, orderId);
-      return `Cancel #${orderId} broadcast to onyx-1`;
+      return `Cancel #${orderId} broadcast to ${chainId}`;
     });
 
   const handleFaucet = (symbol: "kUSD" | "kBTC") =>
     runAction(async () => {
       if (mode === "sim") {
         sim.faucet(symbol);
-        return `Faucet credited ${symbol} in Sandbox`;
+        return `Minted ${symbol} in Sandbox`;
       }
-      if (!adenaConnected) throw new Error("Connect Adena for onyx-1 faucet.");
+      if (!adenaConnected) throw new Error(`Connect Adena to mint ${symbol} on ${chainId}.`);
       await liveClient.faucet(walletAddr, symbol);
-      return `Faucet ${symbol} broadcast to onyx-1`;
+      return `Minted & deposited ${symbol} on ${chainId}`;
     });
 
   const handleDeposit = (asset: string, amountScaled: number) =>
@@ -515,7 +545,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       } else {
         await liveClient.depositToken(walletAddr, asset as "kUSD" | "kBTC", amountScaled);
       }
-      return "Deposit broadcast to onyx-1";
+      return `Deposit broadcast to ${chainId}`;
     });
 
   const handleWithdraw = (asset: string, amountScaled: number) =>
@@ -530,7 +560,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       } else {
         await liveClient.withdrawToken(walletAddr, asset, amountScaled);
       }
-      return "Withdraw broadcast to onyx-1";
+      return `Withdraw broadcast to ${chainId}`;
     });
 
   return (
@@ -556,10 +586,10 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               }}
               className="text-[#8e8e96] transition hover:text-white"
             >
-              Vault &amp; Faucet
+              {mode === "live" && chainId === "gnoland-1" ? "Vault & Mint" : "Vault & Faucet"}
             </button>
             <a
-              href={`https://onyx.testnets.gno.land/r/${namespace}/dex:${activeMarket.id}`}
+              href={`${explorerBase}/r/${namespace}/dex:${activeMarket.id}`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-[#8e8e96] transition hover:text-white"
@@ -567,7 +597,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               gnoweb SVG <ExternalLink className="h-3 w-3" />
             </a>
             <a
-              href={`https://onyx.testnets.gno.land/r/${namespace}/volhook`}
+              href={`${explorerBase}/r/${namespace}/volhook`}
               target="_blank"
               rel="noreferrer"
               className="text-[#8e8e96] transition hover:text-white"
@@ -634,25 +664,40 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               {liveFlow ? "Flow ON" : "Live Flow"}
             </button>
           )}
-          {/* Unmistakable Sandbox / onyx-1 Live Segmented Pill */}
+          {/* 3-Way Network Segmented Pill: Sandbox | onyx-1 | Mainnet */}
           <div className="flex items-center rounded-md border border-white/[0.1] bg-[#131317] p-0.5 text-[11px]">
             <button
               type="button"
               onClick={switchToSandbox}
-              className={`flex items-center gap-1 rounded px-2.5 py-0.5 font-medium transition ${
+              className={`flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
                 mode === "sim" ? "bg-white text-[#08080a] font-semibold" : "text-[#8e8e96] hover:text-white"
               }`}
             >
-              <Sparkles className="h-3 w-3" /> Sandbox
+              <Sparkles className="h-3 w-3" />
+              <span className="hidden sm:inline">Sandbox</span>
+              <span className="sm:hidden">Sim</span>
             </button>
             <button
               type="button"
-              onClick={switchToLive}
-              className={`flex items-center gap-1 rounded px-2.5 py-0.5 font-medium transition ${
-                mode === "live" ? "bg-white text-[#08080a] font-semibold" : "text-[#8e8e96] hover:text-white"
+              onClick={switchToTestnet}
+              className={`flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
+                mode === "live" && network === "testnet"
+                  ? "bg-white text-[#08080a] font-semibold"
+                  : "text-[#8e8e96] hover:text-white"
               }`}
             >
-              <Radio className="h-3 w-3" /> onyx-1
+              onyx-1
+            </button>
+            <button
+              type="button"
+              onClick={switchToMainnet}
+              className={`flex items-center gap-1 rounded px-2 py-0.5 font-medium transition ${
+                mode === "live" && network === "mainnet"
+                  ? "bg-white text-[#08080a] font-semibold"
+                  : "text-[#8e8e96] hover:text-white"
+              }`}
+            >
+              <Radio className="h-3 w-3" /> Mainnet
             </button>
           </div>
 
@@ -879,7 +924,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                 </button>
               </div>
               <span className="font-mono-num text-[10px] text-[#71717a]">
-                {mode === "live" ? "ABCI vm/qeval · onyx-1" : "Instant Sandbox Engine"}
+                {mode === "live" ? `ABCI vm/qeval · ${chainId}` : "Instant Sandbox Engine"}
               </span>
             </div>
 
@@ -1078,6 +1123,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   priceDecimals={priceDecimals}
                   busy={busy}
                   mode={mode}
+                  chainId={chainId}
                   adenaConnected={adenaConnected}
                   nativeUgnot={nativeUgnot}
                   onConnectAdena={handleConnectAdena}
@@ -1130,6 +1176,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             priceDecimals={priceDecimals}
             busy={busy}
             mode={mode}
+            chainId={chainId}
             adenaConnected={adenaConnected}
             nativeUgnot={nativeUgnot}
             onConnectAdena={handleConnectAdena}
@@ -1207,7 +1254,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         <div className="flex items-center gap-4">
           <span className="inline-flex items-center gap-1.5 text-[#22c55e]">
             <span className="h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
-            {mode === "live" ? "Online · onyx-1" : liveFlow ? "Sandbox · Flow ON" : "Sandbox Mode"}
+            {mode === "live" ? `Online · ${chainId}` : liveFlow ? "Sandbox · Flow ON" : "Sandbox Mode"}
           </span>
           {rpcHeight && (
             <span className="hidden text-[#a1a1aa] sm:inline">
@@ -1224,12 +1271,12 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           </button>
           <span className="hidden sm:inline">GnoVM v1.8.1</span>
           <a
-            href={`https://onyx.testnets.gno.land/r/${namespace}/dex`}
+            href={`${explorerBase}/r/${namespace}/dex`}
             target="_blank"
             rel="noreferrer"
             className="hover:text-white"
           >
-            onyx.testnets.gno.land
+            {explorerHost}
           </a>
         </div>
       </footer>
@@ -1239,6 +1286,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         onClose={() => setVaultOpen(false)}
         userState={userState}
         mode={mode}
+        chainId={chainId}
         busy={busy}
         adenaConnected={adenaConnected}
         nativeUgnot={nativeUgnot}
@@ -1252,6 +1300,8 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         open={walletModalOpen}
         onClose={() => setWalletModalOpen(false)}
         address={adenaAddr || walletAddr}
+        chainId={chainId}
+        explorerBase={explorerBase}
         walletBalances={walletBalances}
         userState={userState}
         busy={busy}
@@ -1266,6 +1316,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         onClose={() => setProofOpen(false)}
         liveClient={liveClient}
         namespace={namespace}
+        chainId={chainId}
+        rpcUrl={rpcUrl}
+        explorerBase={explorerBase}
         marketId={activeMarket.id}
         rpcHeight={rpcHeight}
         rpcLatencyMs={rpcLatencyMs}
@@ -1276,14 +1329,18 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         onClose={() => setCmdOpen(false)}
         markets={markets}
         mode={mode}
+        network={network}
         liveFlow={liveFlow}
         namespace={namespace}
+        chainId={chainId}
+        explorerBase={explorerBase}
         onSelectMarket={(id) => {
           setActiveMarketId(id);
           setSelectedPrice(null);
         }}
         onSwitchSandbox={switchToSandbox}
-        onSwitchLive={switchToLive}
+        onSwitchMainnet={switchToMainnet}
+        onSwitchTestnet={switchToTestnet}
         onToggleLiveFlow={() => {
           if (mode !== "sim") switchToSandbox();
           setLiveFlow((v) => !v);
@@ -1294,7 +1351,12 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         onOpenAiCopilot={() => setBottomTab("copilot")}
       />
 
-      <TerminalGuideModal open={guideOpen} onClose={dismissGuide} onStartSandbox={switchToSandbox} />
+      <TerminalGuideModal
+        open={guideOpen}
+        chainId={chainId}
+        onClose={dismissGuide}
+        onStartSandbox={switchToSandbox}
+      />
     </div>
   );
 }

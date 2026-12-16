@@ -4,6 +4,7 @@ import { KestrelLogo } from "./KestrelLogo";
 
 interface TerminalGuideModalProps {
   open: boolean;
+  chainId?: string;
   onClose: () => void;
   onStartSandbox: () => void;
 }
@@ -31,11 +32,20 @@ const GUIDE_STEPS = [
     step: "04",
     icon: Landmark,
     title: "Vault Faucet & VolGuard Telemetry",
-    body: "Open Vault & Faucet to mint testnet kUSD/kBTC or deposit GNOT, hover Price & Depth charts for live crosshairs, and monitor dynamic fees in the VolGuard Hook tab.",
+    body: "Open Vault & Mint to mint kUSD/kBTC or deposit GNOT, hover Price & Depth charts for live crosshairs, and monitor dynamic fees in the VolGuard Hook tab.",
   },
 ];
 
-export function TerminalGuideModal({ open, onClose, onStartSandbox }: TerminalGuideModalProps) {
+export function TerminalGuideModal({ open, chainId = "gnoland-1", onClose, onStartSandbox }: TerminalGuideModalProps) {
+  const steps = GUIDE_STEPS.map((s) =>
+    s.step === "01"
+      ? {
+          ...s,
+          title: `Live ${chainId}, onyx-1, or Sandbox`,
+          body: `You are connected to ${chainId}. Switch anytime between Sandbox, onyx-1, and Mainnet in the top bar — connect Adena Wallet to sign on-chain transactions, or use Sandbox for instant zero-wallet trading.`,
+        }
+      : s
+  );
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -84,7 +94,7 @@ export function TerminalGuideModal({ open, onClose, onStartSandbox }: TerminalGu
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {GUIDE_STEPS.map((item) => {
+          {steps.map((item) => {
             const Icon = item.icon;
             return (
               <div

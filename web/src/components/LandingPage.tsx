@@ -18,7 +18,7 @@ import { TradingBackdrop } from "./TradingBackdrop";
 import { PriceChart } from "./PriceChart";
 import { RevealSection } from "./RevealSection";
 import { TaglineReveal } from "./TaglineReveal";
-import { DEFAULT_LIVE_CONFIG, KestrelLiveClient } from "../lib/gnoClient";
+import { KestrelLiveClient, MAINNET_CONFIG, TESTNET_CONFIG } from "../lib/gnoClient";
 import { KestrelSimEngine } from "../lib/simEngine";
 import { fmtScaled, type MarketInfo, type OrderbookData, type TradeFill, type VolHookRegime } from "../lib/types";
 
@@ -41,20 +41,20 @@ const FAQ_ITEMS = [
   },
   {
     q: "Can I test the terminal immediately without Adena Wallet?",
-    a: "Yes. The terminal streams real live onyx-1 orderbooks, fills, TWAP, and VolGuard telemetry immediately without a wallet. Click Sandbox Mode inside the terminal for instant local execution with funded balances, or connect Adena to sign live onyx-1 transactions.",
+    a: "Yes. The terminal streams real live Gno.land orderbooks, fills, TWAP, and VolGuard telemetry immediately without a wallet. Switch anytime between Sandbox (zero-wallet local execution), onyx-1, and gnoland-1 Mainnet directly in the top bar.",
   },
   {
     q: "How do AI market makers connect via MCP?",
-    a: "Kestrel includes a Model Context Protocol server querying live onyx-1 ABCI vm/qeval endpoints. AI agents can read L2 imbalance, inspect VolGuard regimes, and compute inventory-skewed single-transaction grid quotes.",
+    a: "Kestrel includes a Model Context Protocol server querying live Gno.land ABCI vm/qeval endpoints. AI agents can read L2 imbalance, inspect VolGuard regimes, and compute inventory-skewed single-transaction grid quotes.",
   },
   {
-    q: "Where can I inspect the live smart contracts on onyx-1?",
-    a: "All six Gno v1.8.1 packages and realms (tickmath, hook, orderbook, tokens, volhook, dex) are deployed live on onyx-1 with 10/10 passing GnoVM tests and native gnoweb SVG depth charts.",
+    q: "Where can I inspect the live smart contracts on Gno.land Mainnet?",
+    a: "All eight Gno v1.8.1 packages and realms (tickmath, hook, orderbook, tokens, volhook, loyaltyhook, hookfactory, dex) are deployed on Gno.land Mainnet (gnoland-1) with 26/26 passing GnoVM tests and native gnoweb SVG depth charts.",
   },
 ];
 
-const ONYX_BASE = `https://onyx.testnets.gno.land/r/${DEFAULT_LIVE_CONFIG.namespace}`;
-const ONYX_PKG_BASE = `https://onyx.testnets.gno.land/p/${DEFAULT_LIVE_CONFIG.namespace}`;
+const GNO_BASE = `https://gno.land/r/${MAINNET_CONFIG.namespace}`;
+const GNO_PKG_BASE = `https://gno.land/p/${MAINNET_CONFIG.namespace}`;
 
 /**
  * Animated rising dot-matrix / pixel-bar orderbook horizon silhouette in monochrome white.
@@ -120,7 +120,8 @@ function DotMatrixHorizon() {
 
 export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
   const sim = useMemo(() => new KestrelSimEngine(), []);
-  const liveClient = useMemo(() => new KestrelLiveClient(DEFAULT_LIVE_CONFIG), []);
+  const mainnetClient = useMemo(() => new KestrelLiveClient(MAINNET_CONFIG), []);
+  const testnetClient = useMemo(() => new KestrelLiveClient(TESTNET_CONFIG), []);
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [navScrolled, setNavScrolled] = useState(false);
@@ -180,28 +181,36 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
   useEffect(() => {
     let active = true;
+    const syncFrom = async (client: KestrelLiveClient) => {
+      const [mkts, ob, tr, vol] = await Promise.all([
+        client.getMarkets(),
+        client.getOrderbook(previewMarketId, 5),
+        client.getTrades(previewMarketId, 16),
+        client.getVolRegime(previewMarketId),
+      ]);
+      if (!active) return;
+      if (mkts.length > 0) setMarkets(mkts);
+      setOrderbook(ob);
+      setTrades(tr);
+      setVolRegime(vol);
+      setLiveSynced(true);
+    };
+
     (async () => {
       try {
-        const [mkts, ob, tr, vol] = await Promise.all([
-          liveClient.getMarkets(),
-          liveClient.getOrderbook(previewMarketId, 5),
-          liveClient.getTrades(previewMarketId, 16),
-          liveClient.getVolRegime(previewMarketId),
-        ]);
-        if (!active) return;
-        if (mkts.length > 0) setMarkets(mkts);
-        setOrderbook(ob);
-        setTrades(tr);
-        setVolRegime(vol);
-        setLiveSynced(true);
+        await syncFrom(mainnetClient);
       } catch {
-        // Fallback to initial snapshot if RPC is temporarily unreachable
+        try {
+          await syncFrom(testnetClient);
+        } catch {
+          // Fallback to initial snapshot if RPC is temporarily unreachable
+        }
       }
     })();
     return () => {
       active = false;
     };
-  }, [liveClient, previewMarketId]);
+  }, [mainnetClient, testnetClient, previewMarketId]);
 
   const activeMarket = markets.find((m) => m.id === previewMarketId) || markets[0];
   const priceDec = previewMarketId === "kBTC-kUSD" ? 2 : previewMarketId === "GNOT-kBTC" ? 6 : 4;
@@ -329,14 +338,14 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         ];
 
   const deployedContracts = [
-    { name: "r/kestrel/dex", kind: "Realm", block: "#1700913", desc: "Multi-market CLOB, vault escrow, atomic grids, gnoweb SVG", url: `${ONYX_BASE}/dex` },
-    { name: "r/kestrel/volhook", kind: "Realm", block: "#1700758", desc: "EWMA volatility dynamic fees & ±25% circuit breaker", url: `${ONYX_BASE}/volhook` },
-    { name: "r/kestrel/loyaltyhook", kind: "Realm", block: "#1745613", desc: "On-chain VIP volume-tier fees (-6 bps rebate) & leaderboard", url: `${ONYX_BASE}/loyaltyhook` },
-    { name: "r/kestrel/hookfactory", kind: "Realm", block: "#1745667", desc: "3-way cross-realm permissionless Hook-Market Factory", url: `${ONYX_BASE}/hookfactory` },
-    { name: "r/kestrel/tokens", kind: "Realm", block: "#1700756", desc: "kUSD & kBTC canonical GRC20 faucet realm", url: `${ONYX_BASE}/tokens` },
-    { name: "p/kestrel/orderbook", kind: "Package", block: "#1700755", desc: "O(log N) AVL book engine & p/nt/svg depth renderer", url: `${ONYX_PKG_BASE}/orderbook` },
-    { name: "p/kestrel/hook", kind: "Package", block: "#1700747", desc: "Typed cross-realm Go MarketHook interface", url: `${ONYX_PKG_BASE}/hook` },
-    { name: "p/kestrel/tickmath", kind: "Package", block: "#1700746", desc: "Pure integer fixed-point tick & fee arithmetic", url: `${ONYX_PKG_BASE}/tickmath` },
+    { name: "r/kestrel/dex", kind: "Realm", block: "#2324175", desc: "Multi-market CLOB, vault escrow, atomic grids, gnoweb SVG", url: `${GNO_BASE}/dex` },
+    { name: "r/kestrel/volhook", kind: "Realm", block: "#2324171", desc: "EWMA volatility dynamic fees & ±25% circuit breaker", url: `${GNO_BASE}/volhook` },
+    { name: "r/kestrel/loyaltyhook", kind: "Realm", block: "#2324173", desc: "On-chain VIP volume-tier fees (-6 bps rebate) & leaderboard", url: `${GNO_BASE}/loyaltyhook` },
+    { name: "r/kestrel/hookfactory", kind: "Realm", block: "#2324177", desc: "3-way cross-realm permissionless Hook-Market Factory", url: `${GNO_BASE}/hookfactory` },
+    { name: "r/kestrel/tokens", kind: "Realm", block: "#2324169", desc: "kUSD & kBTC canonical GRC20 settlement realm", url: `${GNO_BASE}/tokens` },
+    { name: "p/kestrel/orderbook", kind: "Package", block: "#2324167", desc: "O(log N) AVL book engine & p/nt/svg depth renderer", url: `${GNO_PKG_BASE}/orderbook` },
+    { name: "p/kestrel/hook", kind: "Package", block: "#2324166", desc: "Typed cross-realm Go MarketHook interface", url: `${GNO_PKG_BASE}/hook` },
+    { name: "p/kestrel/tickmath", kind: "Package", block: "#2324164", desc: "Pure integer fixed-point tick & fee arithmetic", url: `${GNO_PKG_BASE}/tickmath` },
   ];
 
   const topAsks = [...orderbook.asks.slice(0, 3)].reverse();
@@ -395,12 +404,12 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
           <div className="flex items-center gap-3">
             <a
-              href={`${ONYX_BASE}/dex`}
+              href={`${GNO_BASE}/dex`}
               target="_blank"
               rel="noreferrer"
               className="hidden items-center gap-1 text-xs font-medium text-[#9898a0] transition hover:text-white lg:inline-flex"
             >
-              onyx-1 Explorer <ChevronRight className="h-3.5 w-3.5" />
+              gno.land Explorer <ChevronRight className="h-3.5 w-3.5" />
             </a>
             <button
               onClick={() => onLaunchTerminal()}
@@ -466,7 +475,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
             <div className="mx-auto max-w-[740px] text-center">
               <div className="animate-pro-rise mb-5 inline-flex items-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-3.5 py-1.5 text-xs font-medium text-[#d4d4d8]">
                 <BarChart2 className="h-3.5 w-3.5 text-white" />
-                <span>{liveSynced ? "Live on Gno.land onyx-1" : "On-Chain CLOB · Gno.land"}</span>
+                <span>{liveSynced ? "Live on Gno.land Mainnet" : "Deployed on Gno.land · gnoland-1"}</span>
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22c55e] opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-[#22c55e]" />
@@ -618,8 +627,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     </div>
                     <div className="font-mono-num mt-3 text-5xl font-semibold tracking-tight text-white">100%</div>
                     <p className="mt-2.5 text-sm leading-relaxed text-[#a1a1aa]">
-                      On-chain verified vault accounting across 8 live onyx-1 packages &amp; realms with native gnoweb
-                      SVG depth rendering.
+                      On-chain verified vault accounting across 8 gnoland-1 packages &amp; realms with native gnoweb SVG
+                      depth rendering.
                     </p>
                   </div>
                   <div className="relative z-10 mt-7 flex items-center justify-between border-t border-white/[0.12] pt-5">
@@ -647,7 +656,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                     Live Workstation Preview
                   </div>
                   <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                    Real-Time onyx-1 Market Feed
+                    Real-Time Gno.land Market Feed
                   </h2>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -903,7 +912,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
           </div>
         </section>
 
-        {/* === 4. LIGHT WHITE SECTION: TRANSPARENCY & LIVE ONYX-1 CONTRACTS === */}
+        {/* === 4. LIGHT WHITE SECTION: TRANSPARENCY & LIVE MAINNET CONTRACTS === */}
         <section id="architecture" className="scroll-mt-20 bg-white py-20 text-[#09090b] sm:py-24">
           <div className="mx-auto max-w-[1240px] px-4">
             <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-start">
@@ -912,11 +921,11 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                   Live On-Chain Verification
                 </div>
                 <h2 className="text-3xl font-semibold tracking-tight leading-tight text-[#09090b] sm:text-4xl [text-wrap:balance]">
-                  Full Realm Transparency on Gno.land onyx-1
+                  Full Realm Transparency on Gno.land Mainnet
                 </h2>
                 <p className="mt-4 text-sm leading-relaxed text-[#52525b] [text-wrap:pretty]">
-                  Every package and realm is deployed directly on the onyx-1 testnet with readable Go source code,
-                  canonical GRC20 verification, and real-time gnoweb SVG depth charts.
+                  Every package and realm is deployed directly on gnoland-1 with readable Go source code, canonical GRC20
+                  verification, and real-time gnoweb SVG depth charts.
                 </p>
 
                 <ul className="mt-6 space-y-3 text-sm text-[#18181b]">
@@ -937,7 +946,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   <a
-                    href={`${ONYX_BASE}/dex`}
+                    href={`${GNO_BASE}/dex`}
                     target="_blank"
                     rel="noreferrer"
                     className="pro-btn-black inline-flex items-center gap-1.5 px-5 py-2.5 text-xs"
@@ -1029,8 +1038,8 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                   Ready to trade on Gno.land?
                 </h2>
                 <p className="mx-auto mt-3 max-w-[480px] text-sm text-[#9898a0]">
-                  Launch the live CLOB trading workstation connected directly to onyx-1 with instant Sandbox Mode or
-                  Adena Wallet signing.
+                  Launch the live CLOB trading workstation with instant switching across Sandbox, onyx-1, and gnoland-1
+                  Mainnet with Adena Wallet signing.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
                   <button
@@ -1060,13 +1069,13 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
           <div className="flex items-center gap-2.5">
             <KestrelLogo size={24} variant="dark" />
             <span className="font-semibold text-white">kestrel</span>
-            <span className="font-mono-num text-[#64646c]">· gno.land onyx-1</span>
+            <span className="font-mono-num text-[#64646c]">· gno.land gnoland-1</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <a href={`${ONYX_BASE}/dex`} target="_blank" rel="noreferrer" className="transition hover:text-white">
+            <a href={`${GNO_BASE}/dex`} target="_blank" rel="noreferrer" className="transition hover:text-white">
               gnoweb DEX
             </a>
-            <a href={`${ONYX_BASE}/volhook`} target="_blank" rel="noreferrer" className="transition hover:text-white">
+            <a href={`${GNO_BASE}/volhook`} target="_blank" rel="noreferrer" className="transition hover:text-white">
               VolGuard Realm
             </a>
             <a

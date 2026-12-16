@@ -10,8 +10,10 @@ import type {
 
 export interface LiveConfig {
   rpcUrl: string;
+  explorerBase: string;
   namespace: string;
   chainId: string;
+  chainName: string;
 }
 
 export interface WalletBalances {
@@ -23,12 +25,25 @@ export interface WalletBalances {
 export const LIVE_DEX_ADDRESS = "g12w4ave48n0z6ge00fm64jvdjah5365rznvns2a";
 export const LIVE_DEFAULT_VIEW_ADDR = "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4";
 export const ONYX_FAUCET_URL = "https://faucet.gno.land";
+export const GNO_EXPLORER_URL = "https://gno.land";
 
-export const DEFAULT_LIVE_CONFIG: LiveConfig = {
+export const MAINNET_CONFIG: LiveConfig = {
+  rpcUrl: "https://rpc.gno.land",
+  explorerBase: "https://gno.land",
+  namespace: "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel",
+  chainId: "gnoland-1",
+  chainName: "Gno.land Mainnet",
+};
+
+export const TESTNET_CONFIG: LiveConfig = {
   rpcUrl: "https://rpc.onyx.testnets.gno.land",
+  explorerBase: "https://onyx.testnets.gno.land",
   namespace: "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel",
   chainId: "onyx-1",
+  chainName: "Gno.land Onyx Testnet",
 };
+
+export const DEFAULT_LIVE_CONFIG: LiveConfig = TESTNET_CONFIG;
 
 export interface AdenaMessage {
   type: "/vm.m_call";
@@ -219,14 +234,14 @@ export class KestrelLiveClient {
     return null;
   }
 
-  async ensureOnyxNetwork(): Promise<void> {
+  async ensureTargetNetwork(): Promise<void> {
     if (!window.adena?.SwitchNetwork) return;
     try {
       const switched = await window.adena.SwitchNetwork(this.cfg.chainId);
       if (switched.status !== "success" && window.adena.AddNetwork) {
         const added = await window.adena.AddNetwork({
           chainId: this.cfg.chainId,
-          chainName: "Gno.land Onyx Testnet",
+          chainName: this.cfg.chainName,
           rpcUrl: this.cfg.rpcUrl,
         });
         if (added.status === "success") {
@@ -234,7 +249,7 @@ export class KestrelLiveClient {
         }
       }
     } catch {
-      // Ignore redundant switch/network errors if Adena is already on onyx-1
+      // Ignore redundant switch/network errors if Adena is already on the target chain
     }
   }
 
@@ -243,7 +258,7 @@ export class KestrelLiveClient {
       throw new Error("Adena wallet extension not detected. Install from adena.app or use Simulation Mode.");
     }
     await window.adena.AddEstablish("Kestrel CLOB DEX");
-    await this.ensureOnyxNetwork();
+    await this.ensureTargetNetwork();
     const acc = await window.adena.GetAccount();
     if (!acc.data?.address) {
       throw new Error("Could not read address from Adena wallet.");
@@ -260,19 +275,24 @@ export class KestrelLiveClient {
     gasWanted = 15_000_000
   ): Promise<string> {
     if (!window.adena) {
-      throw new Error("Adena wallet is required to sign live onyx-1 transactions.");
+      throw new Error(`Adena wallet is required to sign live ${this.cfg.chainId} transactions.`);
     }
-    await this.ensureOnyxNetwork();
+    await this.ensureTargetNetwork();
     let acc = await window.adena.GetAccount();
     if (!acc.data?.address) {
       // Browser may have restarted with Adena locked or un-established; prompt unlock/establish seamlessly
       await window.adena.AddEstablish("Kestrel CLOB DEX");
-      await this.ensureOnyxNetwork();
+      await this.ensureTargetNetwork();
       acc = await window.adena.GetAccount();
     }
     const activeCaller = acc.data?.address || caller;
     const ugnot = parseUgnotBalance(acc.data?.coins);
     if (ugnot <= 0 && (acc.data?.status !== "ACTIVE" || !acc.data?.coins || ugnot === 0)) {
+      if (this.cfg.chainId === "gnoland-1") {
+        throw new Error(
+          "Your Adena wallet has 0 GNOT on gnoland-1. Fund your wallet with native GNOT for gas & refundable storage deposit, or switch to Sandbox Mode."
+        );
+      }
       throw new Error(
         `Your Adena wallet has 0 GNOT on ${this.cfg.chainId}. An unfunded account has no on-chain pubkey yet (causing /std.InvalidPubKeyError). Claim free testnet GNOT at ${ONYX_FAUCET_URL} first, or switch to Sandbox Mode.`
       );

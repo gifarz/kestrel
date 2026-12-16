@@ -92,13 +92,13 @@ func Transfer(cur realm, symbol string, to address, amount int64) {
 
 // Render renders a live gnoweb token overview and supply table.
 func Render(_ string) string {
-	out := "# Kestrel Testnet Assets (GRC20)\n\n"
-	out += "Canonical `gno.land/p/nt/grc20/v0` assets powering Kestrel CLOB markets on `onyx-1`.\n\n"
-	out += "| Symbol | Name | Decimals | Total Supply | Faucet Drip |\n"
+	out := "# Kestrel Settlement Assets (GRC20)\n\n"
+	out += "Canonical `gno.land/p/nt/grc20/v0` assets powering Kestrel CLOB markets on Gno.land.\n\n"
+	out += "| Symbol | Name | Decimals | Total Supply | Mint Amount |\n"
 	out += "| :--- | :--- | :---: | :---: | :---: |\n"
 	out += "| **kUSD** | Kestrel USD | 6 | " + tickmath.FormatFixed(kusdToken.TotalSupply(), tickmath.PriceScale, 2) + " | 10,000 kUSD |\n"
 	out += "| **kBTC** | Kestrel BTC | 6 | " + tickmath.FormatFixed(kbtcToken.TotalSupply(), tickmath.PriceScale, 4) + " | 1.0000 kBTC |\n\n"
-	out += "### Quick Faucet (gnokey)\n"
+	out += "### Quick Mint (`gnokey`)\n"
 	out += "```bash\n"
 	out += "gnokey maketx call -pkgpath gno.land/r/kestrel/tokens -func Faucet -args kUSD ...\n"
 	out += "gnokey maketx call -pkgpath gno.land/r/kestrel/tokens -func Faucet -args kBTC ...\n"

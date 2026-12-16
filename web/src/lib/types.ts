@@ -3,6 +3,7 @@ export const PRICE_SCALE = 1_000_000;
 export type OrderSide = 0 | 1; // 0 = BID (Buy), 1 = ASK (Sell)
 export type OrderTIF = 0 | 1 | 2 | 3; // 0=GTC, 1=IOC, 2=FOK, 3=PostOnly
 export type ConnectionMode = "sim" | "live";
+export type LiveNetwork = "mainnet" | "testnet";
 
 export interface MarketInfo {
   id: string;

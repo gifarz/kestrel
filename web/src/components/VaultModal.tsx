@@ -16,6 +16,7 @@ interface VaultModalProps {
   onClose: () => void;
   userState: UserState;
   mode: ConnectionMode;
+  chainId?: string;
   busy: boolean;
   adenaConnected?: boolean;
   nativeUgnot?: number | null;
@@ -30,6 +31,7 @@ export function VaultModal({
   onClose,
   userState,
   mode,
+  chainId = "onyx-1",
   busy,
   adenaConnected = false,
   nativeUgnot = null,
@@ -94,7 +96,7 @@ export function VaultModal({
             <div className="flex items-center gap-2">
               <h3 className="text-base font-semibold text-white">Kestrel Escrow Vault &amp; Faucet</h3>
               <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#d4d4d8]">
-                {mode === "sim" ? "Sandbox" : "onyx-1"}
+                {mode === "sim" ? "Sandbox" : chainId}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-[#8e8e96]">Zero-dust on-chain subaccount balances</p>
@@ -155,7 +157,8 @@ export function VaultModal({
 
         <div className="mb-4">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-white">
-            <Droplets className="h-3.5 w-3.5" /> Testnet Faucet{" "}
+            <Droplets className="h-3.5 w-3.5" />{" "}
+            {mode === "live" && chainId === "gnoland-1" ? "Settlement Token Mint" : "Testnet Faucet"}{" "}
             <code className="rounded bg-[#151519] px-2 py-0.5 text-[10px] text-[#d4d4d8]">r/kestrel/tokens</code>
           </div>
           <div className="grid grid-cols-2 gap-2.5">
@@ -213,30 +216,39 @@ export function VaultModal({
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
               <div>
                 Your Adena wallet has <strong className="text-white">0 GNOT</strong> on{" "}
-                <code className="text-amber-300">onyx-1</code>. An unfunded address triggers{" "}
+                <code className="text-amber-300">{chainId}</code>. An unfunded address triggers{" "}
                 <code className="text-amber-300">/std.InvalidPubKeyError</code>.{" "}
-                <a
-                  href={ONYX_FAUCET_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-white underline decoration-amber-400/60 underline-offset-2 hover:text-amber-300"
-                >
-                  Get free onyx-1 GNOT at faucet.gno.land <ExternalLink className="h-3 w-3" />
-                </a>
+                {chainId === "gnoland-1" ? (
+                  <span>Fund your wallet with native GNOT on gnoland-1 for gas &amp; refundable storage deposit.</span>
+                ) : (
+                  <a
+                    href={ONYX_FAUCET_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-white underline decoration-amber-400/60 underline-offset-2 hover:text-amber-300"
+                  >
+                    Get free onyx-1 GNOT at faucet.gno.land <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             </div>
           )}
           {mode === "live" && !(adenaConnected && nativeUgnot !== null && nativeUgnot <= 0) && (
             <p className="mt-2 text-[11px] text-[#787880]">
-              Requires testnet GNOT on <code className="text-[#a1a1aa]">onyx-1</code> for gas &amp; storage deposit ·{" "}
-              <a
-                href={ONYX_FAUCET_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[#d4d4d8] underline decoration-white/25 underline-offset-2 hover:text-white"
-              >
-                Get GNOT <ExternalLink className="h-2.5 w-2.5" />
-              </a>
+              Requires native GNOT on <code className="text-[#a1a1aa]">{chainId}</code> for gas &amp; storage deposit
+              {chainId !== "gnoland-1" && (
+                <>
+                  {" · "}
+                  <a
+                    href={ONYX_FAUCET_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#d4d4d8] underline decoration-white/25 underline-offset-2 hover:text-white"
+                  >
+                    Get GNOT <ExternalLink className="h-2.5 w-2.5" />
+                  </a>
+                </>
+              )}
             </p>
           )}
         </div>

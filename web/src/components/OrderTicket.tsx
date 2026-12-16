@@ -33,6 +33,7 @@ interface OrderTicketProps {
   priceDecimals: number;
   busy: boolean;
   mode: ConnectionMode;
+  chainId?: string;
   adenaConnected: boolean;
   nativeUgnot?: number | null;
   onConnectAdena: () => void;
@@ -67,6 +68,7 @@ export function OrderTicket({
   priceDecimals,
   busy,
   mode,
+  chainId = "onyx-1",
   adenaConnected,
   nativeUgnot = null,
   onConnectAdena,
@@ -678,7 +680,7 @@ export function OrderTicket({
                         Deposit / Vault ↗
                       </button>
                     )}
-                    {gridStorageShort && (
+                    {gridStorageShort && chainId !== "gnoland-1" && (
                       <a
                         href={ONYX_FAUCET_URL}
                         target="_blank"

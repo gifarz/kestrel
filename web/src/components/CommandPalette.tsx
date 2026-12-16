@@ -11,18 +11,22 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
-import { fmtScaled, type ConnectionMode, type MarketInfo } from "../lib/types";
+import { fmtScaled, type ConnectionMode, type LiveNetwork, type MarketInfo } from "../lib/types";
 
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   markets: MarketInfo[];
   mode: ConnectionMode;
+  network?: LiveNetwork;
   liveFlow: boolean;
   namespace: string;
+  chainId?: string;
+  explorerBase?: string;
   onSelectMarket: (id: string) => void;
   onSwitchSandbox: () => void;
-  onSwitchLive: () => void;
+  onSwitchMainnet: () => void;
+  onSwitchTestnet: () => void;
   onToggleLiveFlow: () => void;
   onOpenVault: () => void;
   onOpenProof: () => void;
@@ -44,11 +48,15 @@ export function CommandPalette({
   onClose,
   markets,
   mode,
+  network = "testnet",
   liveFlow,
   namespace,
+  chainId = "onyx-1",
+  explorerBase = "https://onyx.testnets.gno.land",
   onSelectMarket,
   onSwitchSandbox,
-  onSwitchLive,
+  onSwitchMainnet,
+  onSwitchTestnet,
   onToggleLiveFlow,
   onOpenVault,
   onOpenProof,
@@ -80,14 +88,14 @@ export function CommandPalette({
       {
         id: "proof",
         label: "Verify On-Chain Solvency & gnoweb SVG",
-        hint: "Live onyx-1 proof + gnokey CLI",
+        hint: `Live ${chainId} proof + gnokey CLI`,
         group: "Tools",
         icon: ShieldCheck,
         action: onOpenProof,
       },
       {
         id: "vault",
-        label: "Open Escrow Vault & Testnet Faucet",
+        label: chainId === "gnoland-1" ? "Open Escrow Vault & Asset Mint" : "Open Escrow Vault & Faucet",
         hint: "Deposit, Withdraw, Mint kUSD / kBTC",
         group: "Tools",
         icon: Landmark,
@@ -102,12 +110,20 @@ export function CommandPalette({
         action: onSwitchSandbox,
       },
       {
-        id: "mode-live",
-        label: mode === "live" ? "Already on Live onyx-1 Testnet" : "Switch to Live Gno.land onyx-1",
-        hint: "ABCI vm/qeval + Adena",
+        id: "mode-mainnet",
+        label: mode === "live" && network === "mainnet" ? "Already on Gno.land Mainnet (gnoland-1)" : "Switch to Gno.land Mainnet (gnoland-1)",
+        hint: "rpc.gno.land + Adena",
         group: "Execution Mode",
         icon: Radio,
-        action: onSwitchLive,
+        action: onSwitchMainnet,
+      },
+      {
+        id: "mode-testnet",
+        label: mode === "live" && network === "testnet" ? "Already on onyx-1 Testnet" : "Switch to onyx-1 Testnet",
+        hint: "rpc.onyx.testnets.gno.land + Adena",
+        group: "Execution Mode",
+        icon: Radio,
+        action: onSwitchTestnet,
       },
       {
         id: "live-flow",
@@ -128,10 +144,10 @@ export function CommandPalette({
       {
         id: "gnoweb",
         label: "Inspect Live DEX Realm on gnoweb",
-        hint: "onyx.testnets.gno.land",
+        hint: explorerBase.replace(/^https?:\/\//, ""),
         group: "Help",
         icon: ExternalLink,
-        action: () => window.open(`https://onyx.testnets.gno.land/r/${namespace}/dex`, "_blank", "noreferrer"),
+        action: () => window.open(`${explorerBase}/r/${namespace}/dex`, "_blank", "noreferrer"),
       },
     ];
 
@@ -139,7 +155,7 @@ export function CommandPalette({
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter((i) => i.label.toLowerCase().includes(q) || i.hint.toLowerCase().includes(q) || i.group.toLowerCase().includes(q));
-  }, [markets, mode, liveFlow, namespace, query, onSelectMarket, onSwitchSandbox, onSwitchLive, onToggleLiveFlow, onOpenVault, onOpenProof, onOpenGuide, onOpenAiCopilot]);
+  }, [markets, mode, network, liveFlow, namespace, chainId, explorerBase, query, onSelectMarket, onSwitchSandbox, onSwitchMainnet, onSwitchTestnet, onToggleLiveFlow, onOpenVault, onOpenProof, onOpenGuide, onOpenAiCopilot]);
 
   useEffect(() => {
     setSelectedIdx(0);

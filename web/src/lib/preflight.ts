@@ -75,7 +75,7 @@ export function estimateGridRequirements(
 /**
  * Translates raw GnoVM / Adena simulation errors into clear, actionable guidance.
  */
-export function formatChainError(rawMsg: string): string {
+export function formatChainError(rawMsg: string, chainId = "gnoland-1"): string {
   const lower = rawMsg.toLowerCase();
 
   const availMatch = rawMsg.match(/insufficient available\s+([a-z0-9]+)\s+balance/i);
@@ -85,7 +85,10 @@ export function formatChainError(rawMsg: string): string {
   }
 
   if (lower.includes("not enough deposit to cover the storage usage")) {
-    return "Not enough native GNOT in your Adena wallet for Gno storage deposit (deposits are refunded when orders fill or cancel). Claim free testnet GNOT at https://faucet.gno.land or lower Grid levels.";
+    if (chainId === "gnoland-1") {
+      return "Not enough native GNOT in your Adena wallet for Gno storage deposit (deposits are refunded when orders fill or cancel). Fund your wallet with GNOT or lower Grid levels.";
+    }
+    return `Not enough native GNOT in your Adena wallet for Gno storage deposit (deposits are refunded when orders fill or cancel). Claim free testnet GNOT at ${ONYX_FAUCET_URL} or lower Grid levels.`;
   }
 
   if (lower.includes("circuit breaker")) {
@@ -97,6 +100,9 @@ export function formatChainError(rawMsg: string): string {
   }
 
   if (lower.includes("invalidpubkeyerror")) {
+    if (chainId === "gnoland-1") {
+      return "Unfunded gnoland-1 address (0 GNOT). Fund your Adena wallet with native GNOT on gnoland-1 first, or switch to Sandbox Mode.";
+    }
     return `Unfunded onyx-1 address (0 GNOT). Claim free testnet GNOT at ${ONYX_FAUCET_URL} first, or switch to Sandbox Mode.`;
   }
 

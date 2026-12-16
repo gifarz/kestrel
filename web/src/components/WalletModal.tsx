@@ -7,6 +7,8 @@ interface WalletModalProps {
   open: boolean;
   onClose: () => void;
   address: string;
+  chainId?: string;
+  explorerBase?: string;
   walletBalances: WalletBalances;
   userState: UserState;
   busy: boolean;
@@ -20,6 +22,8 @@ export function WalletModal({
   open,
   onClose,
   address,
+  chainId = "onyx-1",
+  explorerBase = "https://onyx.testnets.gno.land",
   walletBalances,
   userState,
   busy,
@@ -63,7 +67,7 @@ export function WalletModal({
             <span className="h-2 w-2 rounded-full bg-[#22c55e]" />
             <h3 className="text-base font-semibold text-white">Adena Wallet</h3>
             <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#d4d4d8]">
-              onyx-1
+              {chainId}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
@@ -99,10 +103,10 @@ export function WalletModal({
               {copied ? "Copied" : "Copy"}
             </button>
             <a
-              href={`https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex`}
+              href={`${explorerBase}/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex`}
               target="_blank"
               rel="noopener noreferrer"
-              title="View on onyx-1"
+              title={`View on ${chainId}`}
               className="rounded-md border border-white/10 bg-white/[0.05] p-1 text-[#8e8e96] hover:border-white/30 hover:text-white"
             >
               <ExternalLink className="h-3 w-3" />
@@ -114,14 +118,18 @@ export function WalletModal({
         <div className="mb-3">
           <div className="mb-1.5 flex items-center justify-between text-[11px] font-medium text-[#8e8e96]">
             <span>Wallet Balances (Adena / GRC20)</span>
-            <a
-              href={ONYX_FAUCET_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#d4d4d8] underline decoration-white/25 underline-offset-2 hover:text-white"
-            >
-              GNOT Faucet ↗
-            </a>
+            {chainId !== "gnoland-1" ? (
+              <a
+                href={ONYX_FAUCET_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#d4d4d8] underline decoration-white/25 underline-offset-2 hover:text-white"
+              >
+                GNOT Faucet ↗
+              </a>
+            ) : (
+              <span className="text-[10.5px] text-[#71717a]">gnoland-1</span>
+            )}
           </div>
           <div className="space-y-2 rounded-xl border border-white/[0.08] bg-[#08080a] p-3 text-xs">
             {(["ugnot", "kUSD", "kBTC"] as const).map((a) => {
