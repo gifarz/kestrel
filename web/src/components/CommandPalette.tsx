@@ -21,6 +21,7 @@ interface CommandPaletteProps {
   network?: LiveNetwork;
   liveFlow: boolean;
   namespace: string;
+  dexSubpath?: string;
   chainId?: string;
   explorerBase?: string;
   onSelectMarket: (id: string) => void;
@@ -51,6 +52,7 @@ export function CommandPalette({
   network = "testnet",
   liveFlow,
   namespace,
+  dexSubpath = "dex",
   chainId = "onyx-1",
   explorerBase = "https://onyx.testnets.gno.land",
   onSelectMarket,
@@ -147,7 +149,7 @@ export function CommandPalette({
         hint: explorerBase.replace(/^https?:\/\//, ""),
         group: "Help",
         icon: ExternalLink,
-        action: () => window.open(`${explorerBase}/r/${namespace}/dex`, "_blank", "noreferrer"),
+        action: () => window.open(`${explorerBase}/r/${namespace}/${dexSubpath}`, "_blank", "noreferrer"),
       },
     ];
 
@@ -155,7 +157,7 @@ export function CommandPalette({
     const q = query.trim().toLowerCase();
     if (!q) return all;
     return all.filter((i) => i.label.toLowerCase().includes(q) || i.hint.toLowerCase().includes(q) || i.group.toLowerCase().includes(q));
-  }, [markets, mode, network, liveFlow, namespace, chainId, explorerBase, query, onSelectMarket, onSwitchSandbox, onSwitchMainnet, onSwitchTestnet, onToggleLiveFlow, onOpenVault, onOpenProof, onOpenGuide, onOpenAiCopilot]);
+  }, [markets, mode, network, liveFlow, namespace, dexSubpath, chainId, explorerBase, query, onSelectMarket, onSwitchSandbox, onSwitchMainnet, onSwitchTestnet, onToggleLiveFlow, onOpenVault, onOpenProof, onOpenGuide, onOpenAiCopilot]);
 
   useEffect(() => {
     setSelectedIdx(0);

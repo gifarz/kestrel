@@ -17,7 +17,7 @@ const REPO_ROOT = path.resolve(__dirname, "..");
 
 const NAMESPACE = "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel";
 const DEPLOYER = "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4";
-const DEX_ADDR = "g12w4ave48n0z6ge00fm64jvdjah5365rznvns2a";
+const DEX_ADDR = "g1x48qyy4pa80p4c5x0fyzzk3m8kk96kmemxszsp";
 const KEY_NAME = "kestrel_deployer";
 const KEY_PASS = process.env.KESTREL_KEY_PASS || "kestrel-testnet";
 const KEY_HOME = path.join(REPO_ROOT, ".gnokeys");
@@ -25,9 +25,9 @@ const GNOKEY_BIN = process.env.KESTREL_GNOKEY_BIN || "C:\\Users\\gifar\\go\\bin\
 const CHAIN_ID = "gnoland-1";
 const RPC_URL = "https://rpc.gno.land";
 
-const DEX_PKG = `gno.land/r/${NAMESPACE}/dex`;
+const DEX_PKG = `gno.land/r/${NAMESPACE}/v1/dex`;
 const TOKENS_PKG = `gno.land/r/${NAMESPACE}/tokens`;
-const FACTORY_PKG = `gno.land/r/${NAMESPACE}/hookfactory`;
+const FACTORY_PKG = `gno.land/r/${NAMESPACE}/v1/hookfactory`;
 
 function toHex(str) {
   return "0x" + Buffer.from(str, "utf8").toString("hex");

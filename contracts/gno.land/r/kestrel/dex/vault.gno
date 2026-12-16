@@ -189,8 +189,8 @@ func creditAvailable(addr address, asset string, amount int64) {
 		panic("dex: negative credit")
 	}
 	k := balKey(addr, asset)
-	cur := getTreeInt64(available, k)
-	next, ok := overflow.Add64(cur, amount)
+	prev := getTreeInt64(available, k)
+	next, ok := overflow.Add64(prev, amount)
 	if !ok {
 		panic("dex: balance overflow")
 	}
@@ -205,11 +205,11 @@ func debitAvailable(addr address, asset string, amount int64) {
 		panic("dex: negative debit")
 	}
 	k := balKey(addr, asset)
-	cur := getTreeInt64(available, k)
-	if cur < amount {
+	prev := getTreeInt64(available, k)
+	if prev < amount {
 		panic("dex: insufficient available " + asset + " balance")
 	}
-	setTreeInt64(available, k, cur-amount)
+	setTreeInt64(available, k, prev-amount)
 }
 
 func lockFunds(addr address, asset string, amount int64) {
@@ -218,8 +218,8 @@ func lockFunds(addr address, asset string, amount int64) {
 	}
 	debitAvailable(addr, asset, amount)
 	k := balKey(addr, asset)
-	cur := getTreeInt64(locked, k)
-	next, ok := overflow.Add64(cur, amount)
+	prev := getTreeInt64(locked, k)
+	next, ok := overflow.Add64(prev, amount)
 	if !ok {
 		panic("dex: locked overflow")
 	}
@@ -242,11 +242,11 @@ func consumeLocked(addr address, asset string, amount int64) {
 		panic("dex: negative consumeLocked")
 	}
 	k := balKey(addr, asset)
-	cur := getTreeInt64(locked, k)
-	if cur < amount {
+	prev := getTreeInt64(locked, k)
+	if prev < amount {
 		panic("dex: insufficient locked " + asset + " balance")
 	}
-	setTreeInt64(locked, k, cur-amount)
+	setTreeInt64(locked, k, prev-amount)
 }
 
 func creditProtocolFee(asset string, amount int64) {
@@ -256,8 +256,8 @@ func creditProtocolFee(asset string, amount int64) {
 	if amount < 0 {
 		panic("dex: negative protocol fee")
 	}
-	cur := getTreeInt64(protocolFees, asset)
-	next, ok := overflow.Add64(cur, amount)
+	prev := getTreeInt64(protocolFees, asset)
+	next, ok := overflow.Add64(prev, amount)
 	if !ok {
 		panic("dex: protocol fee overflow")
 	}
@@ -265,8 +265,8 @@ func creditProtocolFee(asset string, amount int64) {
 }
 
 func addAccounted(asset string, amount int64) {
-	cur := getTreeInt64(totalAccounted, asset)
-	next, ok := overflow.Add64(cur, amount)
+	prev := getTreeInt64(totalAccounted, asset)
+	next, ok := overflow.Add64(prev, amount)
 	if !ok {
 		panic("dex: accounted overflow")
 	}
@@ -274,11 +274,11 @@ func addAccounted(asset string, amount int64) {
 }
 
 func subAccounted(asset string, amount int64) {
-	cur := getTreeInt64(totalAccounted, asset)
-	if cur < amount {
+	prev := getTreeInt64(totalAccounted, asset)
+	if prev < amount {
 		panic("dex: accounted underflow")
 	}
-	setTreeInt64(totalAccounted, asset, cur-amount)
+	setTreeInt64(totalAccounted, asset, prev-amount)
 }
 
 func mustGetTeller(symbol string) grc20.Teller {

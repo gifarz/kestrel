@@ -7,6 +7,7 @@ interface OnChainProofModalProps {
   onClose: () => void;
   liveClient: KestrelLiveClient;
   namespace: string;
+  dexSubpath?: string;
   chainId?: string;
   rpcUrl?: string;
   explorerBase?: string;
@@ -20,6 +21,7 @@ export function OnChainProofModal({
   onClose,
   liveClient,
   namespace,
+  dexSubpath = "dex",
   chainId = "onyx-1",
   rpcUrl = "https://rpc.onyx.testnets.gno.land",
   explorerBase = "https://onyx.testnets.gno.land",
@@ -56,7 +58,7 @@ export function OnChainProofModal({
   if (!open) return null;
 
   const rpcHost = rpcUrl.replace(/^https?:\/\//, "");
-  const gnokeyCmd = `gnokey maketx call -pkgpath "gno.land/r/${namespace}/dex" -func "PlaceGridOrders" -args "${marketId}" -args "1900000" -args "2100000" -args "6" -args "2000000" -gas-fee 1000000ugnot -gas-wanted 15000000 -broadcast -chainid ${chainId} -remote ${rpcUrl}:443 <your-key>`;
+  const gnokeyCmd = `gnokey maketx call -pkgpath "gno.land/r/${namespace}/${dexSubpath}" -func "PlaceGridOrders" -args "${marketId}" -args "1900000" -args "2100000" -args "6" -args "2000000" -gas-fee 1000000ugnot -gas-wanted 15000000 -broadcast -chainid ${chainId} -remote ${rpcUrl}:443 <your-key>`;
 
   const handleCopy = () => {
     navigator.clipboard?.writeText(gnokeyCmd);
@@ -83,7 +85,7 @@ export function OnChainProofModal({
             </div>
             <p className="mt-0.5 text-xs text-[#8e8e96]">
               Direct ABCI <code className="text-white">vm/qrender</code> output from{" "}
-              <code className="text-white">gno.land/r/{namespace.slice(0, 12)}.../kestrel/dex:{marketId}</code>
+              <code className="text-white">gno.land/r/{namespace.slice(0, 12)}.../kestrel/{dexSubpath}:{marketId}</code>
             </p>
           </div>
           <button
@@ -129,7 +131,7 @@ export function OnChainProofModal({
                 <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} /> Refresh
               </button>
               <a
-                href={`${explorerBase}/r/${namespace}/dex:${marketId}`}
+                href={`${explorerBase}/r/${namespace}/${dexSubpath}:${marketId}`}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-[10.5px] font-medium text-white hover:underline"

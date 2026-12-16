@@ -338,10 +338,10 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
         ];
 
   const deployedContracts = [
-    { name: "r/kestrel/dex", kind: "Realm", block: "#2324175", desc: "Multi-market CLOB, vault escrow, atomic grids, gnoweb SVG", url: `${GNO_BASE}/dex` },
+    { name: "r/kestrel/v1/dex", kind: "Realm", block: "#2327298", desc: "Multi-market CLOB, vault escrow, atomic grids, gnoweb SVG", url: `${GNO_BASE}/v1/dex` },
     { name: "r/kestrel/volhook", kind: "Realm", block: "#2324171", desc: "EWMA volatility dynamic fees & ±25% circuit breaker", url: `${GNO_BASE}/volhook` },
     { name: "r/kestrel/loyaltyhook", kind: "Realm", block: "#2324173", desc: "On-chain VIP volume-tier fees (-6 bps rebate) & leaderboard", url: `${GNO_BASE}/loyaltyhook` },
-    { name: "r/kestrel/hookfactory", kind: "Realm", block: "#2324177", desc: "3-way cross-realm permissionless Hook-Market Factory", url: `${GNO_BASE}/hookfactory` },
+    { name: "r/kestrel/v1/hookfactory", kind: "Realm", block: "#2327300", desc: "3-way cross-realm permissionless Hook-Market Factory", url: `${GNO_BASE}/v1/hookfactory` },
     { name: "r/kestrel/tokens", kind: "Realm", block: "#2324169", desc: "kUSD & kBTC canonical GRC20 settlement realm", url: `${GNO_BASE}/tokens` },
     { name: "p/kestrel/orderbook", kind: "Package", block: "#2324167", desc: "O(log N) AVL book engine & p/nt/svg depth renderer", url: `${GNO_PKG_BASE}/orderbook` },
     { name: "p/kestrel/hook", kind: "Package", block: "#2324166", desc: "Typed cross-realm Go MarketHook interface", url: `${GNO_PKG_BASE}/hook` },
@@ -404,7 +404,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
           <div className="flex items-center gap-3">
             <a
-              href={`${GNO_BASE}/dex`}
+              href={`${GNO_BASE}/v1/dex`}
               target="_blank"
               rel="noreferrer"
               className="hidden items-center gap-1 text-xs font-medium text-[#9898a0] transition hover:text-white lg:inline-flex"
@@ -946,7 +946,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
 
                 <div className="mt-8 flex flex-wrap items-center gap-3">
                   <a
-                    href={`${GNO_BASE}/dex`}
+                    href={`${GNO_BASE}/v1/dex`}
                     target="_blank"
                     rel="noreferrer"
                     className="pro-btn-black inline-flex items-center gap-1.5 px-5 py-2.5 text-xs"
@@ -1072,7 +1072,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
             <span className="font-mono-num text-[#64646c]">· gno.land gnoland-1</span>
           </div>
           <div className="flex flex-wrap items-center gap-5">
-            <a href={`${GNO_BASE}/dex`} target="_blank" rel="noreferrer" className="transition hover:text-white">
+            <a href={`${GNO_BASE}/v1/dex`} target="_blank" rel="noreferrer" className="transition hover:text-white">
               gnoweb DEX
             </a>
             <a href={`${GNO_BASE}/volhook`} target="_blank" rel="noreferrer" className="transition hover:text-white">

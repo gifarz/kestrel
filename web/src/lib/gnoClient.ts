@@ -12,6 +12,8 @@ export interface LiveConfig {
   rpcUrl: string;
   explorerBase: string;
   namespace: string;
+  dexPathSuffix?: string;
+  dexAddress?: string;
   chainId: string;
   chainName: string;
 }
@@ -23,6 +25,7 @@ export interface WalletBalances {
 }
 
 export const LIVE_DEX_ADDRESS = "g12w4ave48n0z6ge00fm64jvdjah5365rznvns2a";
+export const MAINNET_DEX_ADDRESS = "g1x48qyy4pa80p4c5x0fyzzk3m8kk96kmemxszsp";
 export const LIVE_DEFAULT_VIEW_ADDR = "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4";
 export const ONYX_FAUCET_URL = "https://faucet.gno.land";
 export const GNO_EXPLORER_URL = "https://gno.land";
@@ -31,6 +34,8 @@ export const MAINNET_CONFIG: LiveConfig = {
   rpcUrl: "https://rpc.gno.land",
   explorerBase: "https://gno.land",
   namespace: "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel",
+  dexPathSuffix: "v1/dex",
+  dexAddress: MAINNET_DEX_ADDRESS,
   chainId: "gnoland-1",
   chainName: "Gno.land Mainnet",
 };
@@ -39,6 +44,8 @@ export const TESTNET_CONFIG: LiveConfig = {
   rpcUrl: "https://rpc.onyx.testnets.gno.land",
   explorerBase: "https://onyx.testnets.gno.land",
   namespace: "g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel",
+  dexPathSuffix: "dex",
+  dexAddress: LIVE_DEX_ADDRESS,
   chainId: "onyx-1",
   chainName: "Gno.land Onyx Testnet",
 };
@@ -144,7 +151,10 @@ export class KestrelLiveClient {
   }
 
   get dexPkg() {
-    return `gno.land/r/${this.cfg.namespace}/dex`;
+    return `gno.land/r/${this.cfg.namespace}/${this.cfg.dexPathSuffix || "dex"}`;
+  }
+  get dexAddr() {
+    return this.cfg.dexAddress || LIVE_DEX_ADDRESS;
   }
   get tokensPkg() {
     return `gno.land/r/${this.cfg.namespace}/tokens`;
@@ -330,7 +340,7 @@ export class KestrelLiveClient {
       caller,
       [
         { pkgPath: this.tokensPkg, func: "Faucet", args: [symbol] },
-        { pkgPath: this.tokensPkg, func: "Approve", args: [symbol, LIVE_DEX_ADDRESS, String(amount)] },
+        { pkgPath: this.tokensPkg, func: "Approve", args: [symbol, this.dexAddr, String(amount)] },
         { pkgPath: this.dexPkg, func: "DepositToken", args: [symbol, String(amount)] },
       ],
       25_000_000
@@ -350,7 +360,7 @@ export class KestrelLiveClient {
       {
         pkgPath: this.tokensPkg,
         func: "Approve",
-        args: [symbol, LIVE_DEX_ADDRESS, String(amount)],
+        args: [symbol, this.dexAddr, String(amount)],
       },
       {
         pkgPath: this.dexPkg,
@@ -411,7 +421,7 @@ export class KestrelLiveClient {
   }
 
   async getOnChainRender(subpath = ""): Promise<string> {
-    const pkgPath = `gno.land/r/${this.cfg.namespace}/dex`;
+    const pkgPath = this.dexPkg;
     const queryData = subpath ? `${pkgPath}:${subpath}` : pkgPath;
     const url = `${this.cfg.rpcUrl}/abci_query?path=%22vm/qrender%22&data=%22${encodeURIComponent(queryData)}%22`;
     const res = await fetch(url);

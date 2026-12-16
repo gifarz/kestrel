@@ -9,6 +9,7 @@ interface WalletModalProps {
   address: string;
   chainId?: string;
   explorerBase?: string;
+  dexSubpath?: string;
   walletBalances: WalletBalances;
   userState: UserState;
   busy: boolean;
@@ -24,6 +25,7 @@ export function WalletModal({
   address,
   chainId = "onyx-1",
   explorerBase = "https://onyx.testnets.gno.land",
+  dexSubpath = "dex",
   walletBalances,
   userState,
   busy,
@@ -103,7 +105,7 @@ export function WalletModal({
               {copied ? "Copied" : "Copy"}
             </button>
             <a
-              href={`${explorerBase}/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex`}
+              href={`${explorerBase}/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/${dexSubpath}`}
               target="_blank"
               rel="noopener noreferrer"
               title={`View on ${chainId}`}

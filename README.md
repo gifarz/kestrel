@@ -8,7 +8,7 @@
 
 [![Live Workstation](https://img.shields.io/badge/Live%20App-kestrel--tools.pages.dev-08080a?style=for-the-badge&logo=cloudflarepages&logoColor=white)](https://kestrel-tools.pages.dev)
 [![Watch Demo](https://img.shields.io/badge/Demo%20Video-YouTube-ef4444?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/hFbsBCBdzkI)
-[![Gno.land Mainnet](https://img.shields.io/badge/Gno.land-gnoland--1%20Mainnet-22c55e?style=for-the-badge)](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex)
+[![Gno.land Mainnet](https://img.shields.io/badge/Gno.land-gnoland--1%20Mainnet-22c55e?style=for-the-badge)](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/dex)
 [![Gno.land onyx-1](https://img.shields.io/badge/Testnet-onyx--1%20Live-18181b?style=for-the-badge)](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex)
 [![GnoVM Tests](https://img.shields.io/badge/Gno%20v1.8.1%20Tests-26%2F26%20PASS-ffffff?style=for-the-badge&labelColor=18181b)](contracts/)
 [![DoraHacks BUIDL](https://img.shields.io/badge/Gnome%20Tavern-DoraHacks-f97316?style=for-the-badge)](https://dorahacks.io/build/54308)
@@ -16,7 +16,7 @@
 <p>
   <a href="https://kestrel-tools.pages.dev"><b>Launch Terminal</b></a> •
   <a href="https://youtu.be/hFbsBCBdzkI"><b>Watch 2-Min Demo</b></a> •
-  <a href="https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex"><b>Mainnet DEX (gnoland-1)</b></a> •
+  <a href="https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/dex"><b>Mainnet DEX (gnoland-1)</b></a> •
   <a href="https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex"><b>Testnet DEX (onyx-1)</b></a> •
   <a href="#live-gnoland-1-mainnet-deployment"><b>Deployed Realms</b></a> •
   <a href="#architecture"><b>Architecture</b></a>
@@ -51,14 +51,14 @@
 
 ## Live `gnoland-1` Mainnet Deployment
 
-All **8 Kestrel packages & realms** are deployed on **Gno.land Mainnet (`gnoland-1`)** under deployer [`g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4`](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) *(also running live with active markets on [`onyx-1`](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex), switchable 1-click inside the terminal)*:
+All **8 Kestrel packages & realms** are deployed on **Gno.land Mainnet (`gnoland-1`)** under deployer [`g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4`](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/dex) *(also running live with active markets on [`onyx-1`](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex), switchable 1-click inside the terminal)*:
 
 | Component | Type | Block (`gnoland-1`) | Live On-Chain Path | Explorer |
 | :--- | :---: | :---: | :--- | :--- |
-| **Kestrel Core DEX** | Realm | `#2324175` | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex` | [Mainnet ↗](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) · [onyx-1 ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) |
+| **Kestrel Core DEX** | Realm | `#2327298` | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/dex` | [Mainnet ↗](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/dex) · [onyx-1 ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex) |
 | **VolGuard Hook** | Realm | `#2324171` | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook` | [Mainnet ↗](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook) · [onyx-1 ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/volhook) |
 | **LoyaltyVIP Hook** | Realm | `#2324173` | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook` | [Mainnet ↗](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook) · [onyx-1 ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/loyaltyhook) |
-| **Hook-Market Factory** | Realm | `#2324177` | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory` | [Mainnet ↗](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory) · [onyx-1 ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory) |
+| **Hook-Market Factory** | Realm | `#2327300` | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/hookfactory` | [Mainnet ↗](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/hookfactory) · [onyx-1 ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hookfactory) |
 | **Settlement Assets (GRC20)** | Realm | `#2324169` | `gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens` | [Mainnet ↗](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens) · [onyx-1 ↗](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/tokens) |
 | **Orderbook Engine** | Pure Pkg | `#2324167` | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook` | [Mainnet ↗](https://gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/orderbook) |
 | **Hook Interface** | Pure Pkg | `#2324166` | `gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook` | [Mainnet ↗](https://gno.land/p/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/hook) |

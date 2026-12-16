@@ -88,6 +88,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   });
   const activeConfig = network === "mainnet" ? MAINNET_CONFIG : TESTNET_CONFIG;
   const { rpcUrl, namespace, chainId, explorerBase } = activeConfig;
+  const dexSubpath = activeConfig.dexPathSuffix || "dex";
   const explorerHost = explorerBase.replace(/^https?:\/\//, "");
 
   const liveClient = useMemo(() => new KestrelLiveClient(activeConfig), [activeConfig]);
@@ -589,7 +590,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               {mode === "live" && chainId === "gnoland-1" ? "Vault & Mint" : "Vault & Faucet"}
             </button>
             <a
-              href={`${explorerBase}/r/${namespace}/dex:${activeMarket.id}`}
+              href={`${explorerBase}/r/${namespace}/${dexSubpath}:${activeMarket.id}`}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 text-[#8e8e96] transition hover:text-white"
@@ -1271,7 +1272,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           </button>
           <span className="hidden sm:inline">GnoVM v1.8.1</span>
           <a
-            href={`${explorerBase}/r/${namespace}/dex`}
+            href={`${explorerBase}/r/${namespace}/${dexSubpath}`}
             target="_blank"
             rel="noreferrer"
             className="hover:text-white"
@@ -1302,6 +1303,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         address={adenaAddr || walletAddr}
         chainId={chainId}
         explorerBase={explorerBase}
+        dexSubpath={dexSubpath}
         walletBalances={walletBalances}
         userState={userState}
         busy={busy}
@@ -1316,6 +1318,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         onClose={() => setProofOpen(false)}
         liveClient={liveClient}
         namespace={namespace}
+        dexSubpath={dexSubpath}
         chainId={chainId}
         rpcUrl={rpcUrl}
         explorerBase={explorerBase}
@@ -1332,6 +1335,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         network={network}
         liveFlow={liveFlow}
         namespace={namespace}
+        dexSubpath={dexSubpath}
         chainId={chainId}
         explorerBase={explorerBase}
         onSelectMarket={(id) => {
