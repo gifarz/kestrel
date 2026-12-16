@@ -81,9 +81,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [mode, setMode] = useState<ConnectionMode>("live");
   const [network, setNetwork] = useState<LiveNetwork>(() => {
     try {
-      return window.localStorage.getItem("kestrel_live_network") === "mainnet" ? "mainnet" : "testnet";
+      return window.localStorage.getItem("kestrel_live_network") === "testnet" ? "testnet" : "mainnet";
     } catch {
-      return "testnet";
+      return "mainnet";
     }
   });
   const activeConfig = network === "mainnet" ? MAINNET_CONFIG : TESTNET_CONFIG;

@@ -50,7 +50,7 @@ export const TESTNET_CONFIG: LiveConfig = {
   chainName: "Gno.land Onyx Testnet",
 };
 
-export const DEFAULT_LIVE_CONFIG: LiveConfig = TESTNET_CONFIG;
+export const DEFAULT_LIVE_CONFIG: LiveConfig = MAINNET_CONFIG;
 
 export interface AdenaMessage {
   type: "/vm.m_call";

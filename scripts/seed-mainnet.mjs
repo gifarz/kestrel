@@ -69,7 +69,7 @@ async function queryCoins() {
 }
 
 function call(pkgPath, func, args = [], opts = {}) {
-  const { send = "", gasFee = "1000000ugnot", gasWanted = "50000000", maxDeposit = "8000000ugnot" } = opts;
+  const { send = "", gasFee = "200000ugnot", gasWanted = "50000000", maxDeposit = "8000000ugnot" } = opts;
   const cmdArgs = [
     "maketx",
     "call",
@@ -117,47 +117,85 @@ async function main() {
 
   const initialMarkets = JSON.parse(await qeval(DEX_PKG, "GetMarketsJSON()"));
   if (!initialMarkets.some((m) => m.id === "GNOT-kUSD")) {
-    call(DEX_PKG, "Bootstrap", [], { gasWanted: "30000000", maxDeposit: "5000000ugnot" });
+    call(DEX_PKG, "Bootstrap", [], { gasWanted: "40000000", maxDeposit: "28000000ugnot" });
   } else {
     console.log("DEX already bootstrapped.");
   }
 
-  const afterBoot = JSON.parse(await qeval(DEX_PKG, "GetMarketsJSON()"));
-  if (!afterBoot.some((m) => m.id === "GNOT-kBTC")) {
-    call(FACTORY_PKG, "LaunchLoyaltyMarket", ["GNOT-kBTC", "ugnot", "kBTC", "1", "100000"], {
-      gasWanted: "30000000",
-      maxDeposit: "5000000ugnot",
-    });
+  let factoryReady = false;
+  try {
+    const hfRes = await fetch(`https://gno.land/r/${NAMESPACE}/v1/hookfactory`);
+    factoryReady = hfRes.status === 200;
+  } catch {
+    factoryReady = false;
+  }
+
+  let currentMarkets = JSON.parse(await qeval(DEX_PKG, "GetMarketsJSON()"));
+  if (!currentMarkets.some((m) => m.id === "GNOT-kBTC")) {
+    if (factoryReady) {
+      call(FACTORY_PKG, "LaunchLoyaltyMarket", ["GNOT-kBTC", "ugnot", "kBTC", "1", "100000"], {
+        gasWanted: "30000000",
+        maxDeposit: "8000000ugnot",
+      });
+      currentMarkets = JSON.parse(await qeval(DEX_PKG, "GetMarketsJSON()"));
+    } else {
+      console.log("v1/hookfactory enabling soon via GPAS — skipping GNOT-kBTC for now.");
+    }
   } else {
     console.log("GNOT-kBTC already launched.");
   }
 
-  // Mint kUSD (20,000) & kBTC (2.0) and deposit into DEX escrow + 22 GNOT
-  call(TOKENS_PKG, "Faucet", ["kUSD"], { gasWanted: "20000000", maxDeposit: "3000000ugnot" });
-  call(TOKENS_PKG, "Faucet", ["kUSD"], { gasWanted: "20000000", maxDeposit: "3000000ugnot" });
-  call(TOKENS_PKG, "Approve", ["kUSD", DEX_ADDR, "20000000000"], { gasWanted: "20000000", maxDeposit: "3000000ugnot" });
-  call(DEX_PKG, "DepositToken", ["kUSD", "20000000000"], { gasWanted: "25000000", maxDeposit: "3000000ugnot" });
+  // Idempotent vault funding check
+  const userState = JSON.parse(await qeval(DEX_PKG, `GetUserStateJSON(${JSON.stringify(DEPLOYER)})`));
+  const bals = userState.balances || {};
+  const kusdAvail = bals.kUSD?.available || 0;
+  const kbtcAvail = bals.kBTC?.available || 0;
+  const ugnotAvail = bals.ugnot?.available || 0;
 
-  call(TOKENS_PKG, "Faucet", ["kBTC"], { gasWanted: "20000000", maxDeposit: "3000000ugnot" });
-  call(TOKENS_PKG, "Faucet", ["kBTC"], { gasWanted: "20000000", maxDeposit: "3000000ugnot" });
-  call(TOKENS_PKG, "Approve", ["kBTC", DEX_ADDR, "2000000"], { gasWanted: "20000000", maxDeposit: "3000000ugnot" });
-  call(DEX_PKG, "DepositToken", ["kBTC", "2000000"], { gasWanted: "25000000", maxDeposit: "3000000ugnot" });
+  if (kusdAvail < 15_000_000_000) {
+    call(TOKENS_PKG, "Faucet", ["kUSD"], { gasWanted: "20000000", maxDeposit: "5000000ugnot" });
+    call(TOKENS_PKG, "Faucet", ["kUSD"], { gasWanted: "20000000", maxDeposit: "5000000ugnot" });
+    call(TOKENS_PKG, "Approve", ["kUSD", DEX_ADDR, "20000000000"], { gasWanted: "20000000", maxDeposit: "5000000ugnot" });
+    call(DEX_PKG, "DepositToken", ["kUSD", "20000000000"], { gasWanted: "25000000", maxDeposit: "5000000ugnot" });
+  } else {
+    console.log(`Vault kUSD already funded (${(kusdAvail / 1e6).toFixed(2)}).`);
+  }
 
-  call(DEX_PKG, "DepositGNOT", [], { send: "22000000ugnot", gasWanted: "20000000", maxDeposit: "3000000ugnot" });
+  if (kbtcAvail < 1_500_000) {
+    call(TOKENS_PKG, "Faucet", ["kBTC"], { gasWanted: "20000000", maxDeposit: "5000000ugnot" });
+    call(TOKENS_PKG, "Faucet", ["kBTC"], { gasWanted: "20000000", maxDeposit: "5000000ugnot" });
+    call(TOKENS_PKG, "Approve", ["kBTC", DEX_ADDR, "2000000"], { gasWanted: "20000000", maxDeposit: "5000000ugnot" });
+    call(DEX_PKG, "DepositToken", ["kBTC", "2000000"], { gasWanted: "25000000", maxDeposit: "5000000ugnot" });
+  } else {
+    console.log(`Vault kBTC already funded (${(kbtcAvail / 1e6).toFixed(4)}).`);
+  }
 
-  // Place 6-level two-sided grids across all 3 markets
-  call(DEX_PKG, "PlaceGridOrders", ["GNOT-kUSD", "1920000", "2080000", "6", "4000000"], {
-    gasWanted: "55000000",
-    maxDeposit: "8000000ugnot",
-  });
-  call(DEX_PKG, "PlaceGridOrders", ["kBTC-kUSD", "44800000000", "47200000000", "6", "50000"], {
-    gasWanted: "55000000",
-    maxDeposit: "8000000ugnot",
-  });
-  call(DEX_PKG, "PlaceGridOrders", ["GNOT-kBTC", "40", "46", "6", "2000000"], {
-    gasWanted: "55000000",
-    maxDeposit: "8000000ugnot",
-  });
+  if (ugnotAvail < 12_000_000) {
+    call(DEX_PKG, "DepositGNOT", [], { send: "12000000ugnot", gasWanted: "20000000", maxDeposit: "5000000ugnot" });
+  } else {
+    console.log(`Vault GNOT already funded (${(ugnotAvail / 1e6).toFixed(2)}).`);
+  }
+
+  // Place 6-level two-sided grids on any market that doesn't yet have resting orders
+  const byId = Object.fromEntries(currentMarkets.map((m) => [m.id, m]));
+  if (byId["GNOT-kUSD"] && byId["GNOT-kUSD"].openOrders === 0) {
+    call(DEX_PKG, "PlaceGridOrders", ["GNOT-kUSD", "1920000", "2080000", "6", "3000000"], {
+      gasWanted: "55000000",
+      maxDeposit: "8000000ugnot",
+    });
+  }
+  if (byId["kBTC-kUSD"] && byId["kBTC-kUSD"].openOrders === 0) {
+    call(DEX_PKG, "PlaceGridOrders", ["kBTC-kUSD", "44800000000", "47200000000", "6", "50000"], {
+      gasWanted: "55000000",
+      maxDeposit: "8000000ugnot",
+    });
+  }
+  if (byId["GNOT-kBTC"] && byId["GNOT-kBTC"].openOrders === 0) {
+    call(DEX_PKG, "PlaceGridOrders", ["GNOT-kBTC", "40", "46", "6", "1000000"], {
+      gasWanted: "55000000",
+      maxDeposit: "8000000ugnot",
+    });
+  }
 
   // Note: same trader hits STP if crossing own order, so let's verify depth & render cleanly!
   const mkts = JSON.parse(await qeval(DEX_PKG, "GetMarketsJSON()"));
