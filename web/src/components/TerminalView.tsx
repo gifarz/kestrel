@@ -40,6 +40,7 @@ import {
   parseUgnotBalance,
   type WalletBalances,
 } from "../lib/gnoClient";
+import { formatChainError } from "../lib/preflight";
 import { KestrelSimEngine } from "../lib/simEngine";
 import {
   assetLabel,
@@ -431,7 +432,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         }, 2200);
       }
     } catch (err) {
-      const msg = (err as Error).message;
+      const msg = formatChainError((err as Error).message);
       const lower = msg.toLowerCase();
       showToast(
         "err",
@@ -439,7 +440,9 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         lower.includes("adena") ||
           lower.includes("faucet.gno.land") ||
           lower.includes("0 gnot") ||
-          lower.includes("invalidpubkey")
+          lower.includes("invalidpubkey") ||
+          lower.includes("insufficient") ||
+          lower.includes("storage deposit")
       );
     } finally {
       setBusy(false);
@@ -1074,6 +1077,14 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
                   volRegime={volRegime}
                   priceDecimals={priceDecimals}
                   busy={busy}
+                  mode={mode}
+                  adenaConnected={adenaConnected}
+                  nativeUgnot={nativeUgnot}
+                  onConnectAdena={handleConnectAdena}
+                  onOpenVault={() => {
+                    setMarketMenuOpen(false);
+                    setVaultOpen(true);
+                  }}
                   onLoadGridPreset={(preset) => {
                     setGridPreset(preset);
                     showToast("ok", `Loaded AI ${preset.levels}-level Grid into Order Ticket`);
@@ -1120,6 +1131,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
             busy={busy}
             mode={mode}
             adenaConnected={adenaConnected}
+            nativeUgnot={nativeUgnot}
             onConnectAdena={handleConnectAdena}
             onSwitchToSim={switchToSandbox}
             onOpenVault={() => {

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Grid3x3, Landmark, Minus, Plus, Sparkles, Wallet, Zap } from "lucide-react";
+import { AlertTriangle, ExternalLink, Grid3x3, Landmark, Minus, Plus, Sparkles, Wallet, Zap } from "lucide-react";
+import { ONYX_FAUCET_URL } from "../lib/gnoClient";
+import { estimateGridRequirements } from "../lib/preflight";
 import {
   PRICE_SCALE,
   assetLabel,
@@ -32,6 +34,7 @@ interface OrderTicketProps {
   busy: boolean;
   mode: ConnectionMode;
   adenaConnected: boolean;
+  nativeUgnot?: number | null;
   onConnectAdena: () => void;
   onSwitchToSim: () => void;
   onOpenVault: () => void;
@@ -65,6 +68,7 @@ export function OrderTicket({
   busy,
   mode,
   adenaConnected,
+  nativeUgnot = null,
   onConnectAdena,
   onSwitchToSim,
   onOpenVault,
@@ -188,20 +192,69 @@ export function OrderTicket({
     }
   };
 
-  // Grid capital estimation
+  // Grid capital estimation (mirrors dex.PlaceGridOrders tick & side logic)
   const parsedGridLo = Math.round((parseFloat(gridLower) || 0) * PRICE_SCALE);
   const parsedGridHi = Math.round((parseFloat(gridUpper) || 0) * PRICE_SCALE);
   const parsedGridLvls = Math.min(20, Math.max(2, parseInt(gridLevels, 10) || 6));
   const parsedGridQty = Math.round((parseFloat(gridQty) || 0) * PRICE_SCALE);
-  const bidLevels = Math.ceil(parsedGridLvls / 2);
-  const askLevels = Math.floor(parsedGridLvls / 2);
-  const avgBidPx = parsedGridLo > 0 && parsedGridHi > parsedGridLo ? Math.round((parsedGridLo + (market.midPrice || parsedGridHi)) / 2) : market.midPrice;
-  const reqGridQuote = Math.floor((bidLevels * parsedGridQty * avgBidPx) / PRICE_SCALE);
-  const reqGridBase = askLevels * parsedGridQty;
+  const gridEst = useMemo(
+    () =>
+      estimateGridRequirements(
+        parsedGridLo,
+        parsedGridHi,
+        parsedGridLvls,
+        parsedGridQty,
+        market.midPrice || market.lastPrice,
+        market.tickSize
+      ),
+    [parsedGridLo, parsedGridHi, parsedGridLvls, parsedGridQty, market.midPrice, market.lastPrice, market.tickSize]
+  );
+  const bidLevels = gridEst.bidLevels;
+  const askLevels = gridEst.askLevels;
+  const reqGridQuote = gridEst.reqQuote;
+  const reqGridBase = gridEst.reqBase;
   const gridHasQuote = quoteAvail >= reqGridQuote;
   const gridHasBase = baseAvail >= reqGridBase;
+  const gridStorageShort =
+    mode === "live" && adenaConnected && nativeUgnot !== null && nativeUgnot < gridEst.estStorageUgnot + 1_000_000;
 
   const needsWalletToSign = mode === "live" && !adenaConnected;
+
+  // Spot order pre-flight validation
+  const spotEmptyBook =
+    tab === "market" && (side === 0 ? orderbook.asks.length === 0 : orderbook.bids.length === 0);
+  const spotQuoteShort = !needsWalletToSign && parsedQty > 0 && side === 0 && quoteAvail < estNotional;
+  const spotBaseShort = !needsWalletToSign && parsedQty > 0 && side === 1 && baseAvail < parsedQty;
+  const spotPreflightIssue =
+    spotEmptyBook
+      ? `No resting ${side === 0 ? "asks" : "bids"} on this book to fill a Market order. Switch to Limit or Grid.`
+      : spotQuoteShort
+        ? `Insufficient Vault ${quoteSym}: need ${fmtScaled(estNotional, 2)}, have ${fmtScaled(quoteAvail, 2)} free (short ${fmtScaled(estNotional - quoteAvail, 2)}).`
+        : spotBaseShort
+          ? `Insufficient Vault ${baseSym}: need ${fmtScaled(parsedQty, 4)}, have ${fmtScaled(baseAvail, 4)} free (short ${fmtScaled(parsedQty - baseAvail, 4)}).`
+          : null;
+
+  // Grid pre-flight validation
+  const gridIssues: string[] = [];
+  if (!needsWalletToSign && parsedGridQty > 0) {
+    if (!gridHasQuote) {
+      gridIssues.push(
+        `Short ${fmtScaled(reqGridQuote - quoteAvail, 2)} ${quoteSym} in Escrow Vault (need ~${fmtScaled(reqGridQuote, 2)}, free ${fmtScaled(quoteAvail, 2)}).`
+      );
+    }
+    if (!gridHasBase) {
+      gridIssues.push(
+        `Short ${fmtScaled(reqGridBase - baseAvail, 4)} ${baseSym} in Escrow Vault (need ${fmtScaled(reqGridBase, 4)}, free ${fmtScaled(baseAvail, 4)}${
+          baseLocked > 0 ? ` — ${fmtScaled(baseLocked, 4)} locked in open orders` : ""
+        }).`
+      );
+    }
+    if (gridStorageShort && nativeUgnot !== null) {
+      gridIssues.push(
+        `Adena wallet needs ~${fmtScaled(gridEst.estStorageUgnot + 1_000_000, 2)} GNOT native for refundable storage + gas (have ${fmtScaled(nativeUgnot, 2)} GNOT).`
+      );
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -426,6 +479,24 @@ export function OrderTicket({
             )}
 
             {/* Primary CTA: Honest Onboarding when in Live Mode without Adena */}
+            {spotPreflightIssue && (
+              <div className="mb-2.5 flex items-start gap-2 rounded-md border border-amber-500/35 bg-amber-500/10 p-2 text-[10.5px] leading-snug text-amber-200">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <div className="flex-1">
+                  <p>{spotPreflightIssue}</p>
+                  {(spotQuoteShort || spotBaseShort) && (
+                    <button
+                      type="button"
+                      onClick={onOpenVault}
+                      className="mt-1 inline-flex items-center gap-1 font-semibold text-white underline decoration-amber-400/60 underline-offset-2 hover:text-amber-300"
+                    >
+                      Open Deposit / Faucet ↗
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             {needsWalletToSign ? (
               <div className="space-y-2">
                 <button
@@ -445,7 +516,7 @@ export function OrderTicket({
             ) : (
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || parsedQty <= 0 || Boolean(spotPreflightIssue)}
                 className={`flex w-full items-center justify-center gap-1.5 rounded-md py-2 text-xs font-semibold transition disabled:opacity-50 ${
                   side === 0
                     ? "bg-[#22c55e] text-[#08080a] hover:bg-[#34d36e]"
@@ -567,7 +638,7 @@ export function OrderTicket({
             </div>
 
             {/* Required Capital Preview */}
-            <div className="mb-3 space-y-1 rounded-md border border-white/[0.08] bg-[#08080a] p-2.5 text-[10.5px]">
+            <div className="mb-2.5 space-y-1 rounded-md border border-white/[0.08] bg-[#08080a] p-2.5 text-[10.5px]">
               <div className="flex justify-between">
                 <span className="text-[#787880]">Bid Capital ({bidLevels} lvls)</span>
                 <span className={`font-mono-num ${gridHasQuote ? "text-[#fafafa]" : "text-[#ef4444]"}`}>
@@ -580,7 +651,47 @@ export function OrderTicket({
                   {fmtScaled(reqGridBase, 3)} {baseSym}
                 </span>
               </div>
+              {mode === "live" && gridEst.totalOrders > 0 && (
+                <div className="flex justify-between border-t border-white/[0.06] pt-1">
+                  <span className="text-[#787880]">Est. Refundable Storage</span>
+                  <span className={`font-mono-num ${gridStorageShort ? "text-amber-300" : "text-[#d4d4d8]"}`}>
+                    ~{fmtScaled(gridEst.estStorageUgnot, 2)} GNOT
+                  </span>
+                </div>
+              )}
             </div>
+
+            {gridIssues.length > 0 && (
+              <div className="mb-2.5 flex items-start gap-2 rounded-md border border-amber-500/35 bg-amber-500/10 p-2.5 text-[10.5px] leading-snug text-amber-200">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <div className="flex-1 space-y-1">
+                  {gridIssues.map((issue, idx) => (
+                    <p key={idx}>{issue}</p>
+                  ))}
+                  <div className="flex flex-wrap items-center gap-3 pt-0.5">
+                    {(!gridHasQuote || !gridHasBase) && (
+                      <button
+                        type="button"
+                        onClick={onOpenVault}
+                        className="font-semibold text-white underline decoration-amber-400/60 underline-offset-2 hover:text-amber-300"
+                      >
+                        Deposit / Vault ↗
+                      </button>
+                    )}
+                    {gridStorageShort && (
+                      <a
+                        href={ONYX_FAUCET_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-white underline decoration-amber-400/60 underline-offset-2 hover:text-amber-300"
+                      >
+                        Get GNOT <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {needsWalletToSign ? (
               <div className="space-y-2">
@@ -601,7 +712,7 @@ export function OrderTicket({
             ) : (
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || parsedGridQty <= 0 || gridIssues.length > 0}
                 className="w-full rounded-md bg-white py-2 text-xs font-semibold text-[#08080a] transition hover:bg-[#e4e4e7] disabled:opacity-50"
               >
                 {busy ? "Deploying Grid..." : `Deploy ${parsedGridLvls}-Level Grid`}
