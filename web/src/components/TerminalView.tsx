@@ -480,6 +480,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         }, 2200);
       }
     } catch (err) {
+      setVaultOpen(false);
       const msg = formatChainError((err as Error).message, chainId);
       const lower = msg.toLowerCase();
       showToast(
@@ -1247,7 +1248,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       {/* Non-Overlapping Bottom-Right Toast with Dismiss + 1-Click Sandbox Fallback */}
       {toast && (
         <div
-          className={`animate-pro-toast fixed right-4 bottom-9 z-50 flex max-w-md items-center gap-3 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-2xl ${
+          className={`animate-pro-toast fixed right-4 bottom-9 z-[80] flex max-w-md items-center gap-3 rounded-lg border px-3.5 py-2.5 text-xs font-medium shadow-2xl ${
             toast.kind === "ok"
               ? "border-white/25 bg-[#151519] text-white"
               : "border-[#ef4444]/45 bg-[#1a0b0c] text-[#fca5a5]"
@@ -1257,7 +1258,10 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           {toast.offerSandbox && mode !== "sim" && (
             <button
               type="button"
-              onClick={switchToSandbox}
+              onClick={() => {
+                setVaultOpen(false);
+                switchToSandbox();
+              }}
               className="shrink-0 rounded bg-white px-2 py-1 text-[10px] font-semibold text-[#08080a] transition hover:bg-[#e4e4e7]"
             >
               Use Sandbox
