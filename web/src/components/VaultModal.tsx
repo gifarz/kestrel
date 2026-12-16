@@ -78,13 +78,14 @@ export function VaultModal({
 
   if (!open) return null;
 
+  const isMainnet = mode === "live" && chainId === "gnoland-1";
   const amtScaled = Math.round((parseFloat(amount) || 0) * PRICE_SCALE);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Kestrel Escrow Vault and Faucet"
+      aria-label={isMainnet ? "Kestrel Escrow Vault" : "Kestrel Escrow Vault and Faucet"}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -94,7 +95,9 @@ export function VaultModal({
         <div className="mb-4 flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-semibold text-white">Kestrel Escrow Vault &amp; Faucet</h3>
+              <h3 className="text-base font-semibold text-white">
+                {isMainnet ? "Kestrel Escrow Vault" : "Kestrel Escrow Vault & Faucet"}
+              </h3>
               <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#d4d4d8]">
                 {mode === "sim" ? "Sandbox" : chainId}
               </span>
@@ -155,72 +158,69 @@ export function VaultModal({
           </div>
         )}
 
-        <div className="mb-4">
-          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-white">
-            <Droplets className="h-3.5 w-3.5" />{" "}
-            {mode === "live" && chainId === "gnoland-1" ? "Settlement Token Mint" : "Testnet Faucet"}{" "}
-            <code className="rounded bg-[#151519] px-2 py-0.5 text-[10px] text-[#d4d4d8]">r/kestrel/tokens</code>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleFaucetClick("kUSD")}
-              className={`pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold transition ${
-                pendingFaucet === "kUSD"
-                  ? "border-white/50 bg-white/10 text-white"
-                  : "text-white disabled:opacity-50"
-              }`}
-            >
-              {pendingFaucet === "kUSD" ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  {mode === "live" ? "Minting kUSD..." : "Crediting..."}
-                </>
-              ) : (
-                "+10,000 kUSD"
-              )}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleFaucetClick("kBTC")}
-              className={`pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold transition ${
-                pendingFaucet === "kBTC"
-                  ? "border-white/50 bg-white/10 text-white"
-                  : "text-white disabled:opacity-50"
-              }`}
-            >
-              {pendingFaucet === "kBTC" ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  {mode === "live" ? "Minting kBTC..." : "Crediting..."}
-                </>
-              ) : (
-                "+1.0 kBTC"
-              )}
-            </button>
-          </div>
-          {pendingFaucet && (
-            <div className="mt-2 flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-[#d4d4d8]">
-              <Loader2 className="h-3 w-3 shrink-0 animate-spin text-white" />
-              <span>
-                {mode === "live"
-                  ? `Confirm in Adena · Minting ${pendingFaucet} + Depositing to Escrow Vault...`
-                  : `Crediting ${pendingFaucet} to Sandbox Vault...`}
-              </span>
+        {!isMainnet ? (
+          <div className="mb-4">
+            <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-white">
+              <Droplets className="h-3.5 w-3.5" /> Testnet Faucet{" "}
+              <code className="rounded bg-[#151519] px-2 py-0.5 text-[10px] text-[#d4d4d8]">r/kestrel/tokens</code>
             </div>
-          )}
-          {mode === "live" && adenaConnected && nativeUgnot !== null && nativeUgnot <= 0 && (
-            <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
-              <div>
-                Your Adena wallet has <strong className="text-white">0 GNOT</strong> on{" "}
-                <code className="text-amber-300">{chainId}</code>. An unfunded address triggers{" "}
-                <code className="text-amber-300">/std.InvalidPubKeyError</code>.{" "}
-                {chainId === "gnoland-1" ? (
-                  <span>Fund your wallet with native GNOT on gnoland-1 for gas &amp; refundable storage deposit.</span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleFaucetClick("kUSD")}
+                className={`pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold transition ${
+                  pendingFaucet === "kUSD"
+                    ? "border-white/50 bg-white/10 text-white"
+                    : "text-white disabled:opacity-50"
+                }`}
+              >
+                {pendingFaucet === "kUSD" ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {mode === "live" ? "Minting kUSD..." : "Crediting..."}
+                  </>
                 ) : (
+                  "+10,000 kUSD"
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleFaucetClick("kBTC")}
+                className={`pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold transition ${
+                  pendingFaucet === "kBTC"
+                    ? "border-white/50 bg-white/10 text-white"
+                    : "text-white disabled:opacity-50"
+                }`}
+              >
+                {pendingFaucet === "kBTC" ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {mode === "live" ? "Minting kBTC..." : "Crediting..."}
+                  </>
+                ) : (
+                  "+1.0 kBTC"
+                )}
+              </button>
+            </div>
+            {pendingFaucet && (
+              <div className="mt-2 flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-[#d4d4d8]">
+                <Loader2 className="h-3 w-3 shrink-0 animate-spin text-white" />
+                <span>
+                  {mode === "live"
+                    ? `Confirm in Adena · Minting ${pendingFaucet} + Depositing to Escrow Vault...`
+                    : `Crediting ${pendingFaucet} to Sandbox Vault...`}
+                </span>
+              </div>
+            )}
+            {mode === "live" && adenaConnected && nativeUgnot !== null && nativeUgnot <= 0 && (
+              <div className="mt-2.5 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <div>
+                  Your Adena wallet has <strong className="text-white">0 GNOT</strong> on{" "}
+                  <code className="text-amber-300">{chainId}</code>. An unfunded address triggers{" "}
+                  <code className="text-amber-300">/std.InvalidPubKeyError</code>.{" "}
                   <a
                     href={ONYX_FAUCET_URL}
                     target="_blank"
@@ -229,29 +229,43 @@ export function VaultModal({
                   >
                     Get free onyx-1 GNOT at faucet.gno.land <ExternalLink className="h-3 w-3" />
                   </a>
-                )}
+                </div>
               </div>
-            </div>
-          )}
-          {mode === "live" && !(adenaConnected && nativeUgnot !== null && nativeUgnot <= 0) && (
-            <p className="mt-2 text-[11px] text-[#787880]">
-              Requires native GNOT on <code className="text-[#a1a1aa]">{chainId}</code> for gas &amp; storage deposit
-              {chainId !== "gnoland-1" && (
-                <>
-                  {" · "}
-                  <a
-                    href={ONYX_FAUCET_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[#d4d4d8] underline decoration-white/25 underline-offset-2 hover:text-white"
-                  >
-                    Get GNOT <ExternalLink className="h-2.5 w-2.5" />
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-        </div>
+            )}
+            {mode === "live" && !(adenaConnected && nativeUgnot !== null && nativeUgnot <= 0) && (
+              <p className="mt-2 text-[11px] text-[#787880]">
+                Requires native GNOT on <code className="text-[#a1a1aa]">{chainId}</code> for gas &amp; storage deposit
+                {" · "}
+                <a
+                  href={ONYX_FAUCET_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-[#d4d4d8] underline decoration-white/25 underline-offset-2 hover:text-white"
+                >
+                  Get GNOT <ExternalLink className="h-2.5 w-2.5" />
+                </a>
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="mb-4">
+            {adenaConnected && nativeUgnot !== null && nativeUgnot <= 0 ? (
+              <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-200">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <div>
+                  Your Adena wallet has <strong className="text-white">0 GNOT</strong> on{" "}
+                  <code className="text-amber-300">gnoland-1</code>. Fund your wallet with native GNOT for gas &amp;
+                  refundable storage deposit before depositing or placing orders.
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-[#787880]">
+                Deposit native <strong className="text-[#d4d4d8]">GNOT</strong> or supported GRC20 assets from your
+                Adena wallet into your non-custodial Kestrel escrow subaccount.
+              </p>
+            )}
+          </div>
+        )}
 
         <div className="space-y-3 border-t border-white/[0.08] pt-4">
           <div className="grid grid-cols-2 gap-2.5">

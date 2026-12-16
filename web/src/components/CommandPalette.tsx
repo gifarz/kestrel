@@ -97,8 +97,11 @@ export function CommandPalette({
       },
       {
         id: "vault",
-        label: chainId === "gnoland-1" ? "Open Escrow Vault & Asset Mint" : "Open Escrow Vault & Faucet",
-        hint: "Deposit, Withdraw, Mint kUSD / kBTC",
+        label: mode === "live" && chainId === "gnoland-1" ? "Open Escrow Vault" : "Open Escrow Vault & Faucet",
+        hint:
+          mode === "live" && chainId === "gnoland-1"
+            ? "Deposit & Withdraw GNOT / kUSD / kBTC"
+            : "Deposit, Withdraw, Mint kUSD / kBTC",
         group: "Tools",
         icon: Landmark,
         action: onOpenVault,

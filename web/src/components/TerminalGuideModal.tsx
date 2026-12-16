@@ -37,15 +37,23 @@ const GUIDE_STEPS = [
 ];
 
 export function TerminalGuideModal({ open, chainId = "gnoland-1", onClose, onStartSandbox }: TerminalGuideModalProps) {
-  const steps = GUIDE_STEPS.map((s) =>
-    s.step === "01"
-      ? {
-          ...s,
-          title: `Live ${chainId}, onyx-1, or Sandbox`,
-          body: `You are connected to ${chainId}. Switch anytime between Sandbox, onyx-1, and Mainnet in the top bar — connect Adena Wallet to sign on-chain transactions, or use Sandbox for instant zero-wallet trading.`,
-        }
-      : s
-  );
+  const steps = GUIDE_STEPS.map((s) => {
+    if (s.step === "01") {
+      return {
+        ...s,
+        title: `Live ${chainId}, onyx-1, or Sandbox`,
+        body: `You are connected to ${chainId}. Switch anytime between Sandbox, onyx-1, and Mainnet in the top bar — connect Adena Wallet to sign on-chain transactions, or use Sandbox for instant zero-wallet trading.`,
+      };
+    }
+    if (s.step === "04" && chainId === "gnoland-1") {
+      return {
+        ...s,
+        title: "Escrow Vault & VolGuard Telemetry",
+        body: "Open Vault to deposit or withdraw GNOT, kUSD, and kBTC, hover Price & Depth charts for live crosshairs, and monitor dynamic fees in the VolGuard Hook tab.",
+      };
+    }
+    return s;
+  });
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {

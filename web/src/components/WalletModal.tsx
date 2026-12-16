@@ -190,7 +190,7 @@ export function WalletModal({
             }}
             className="pro-btn-outline flex items-center justify-center gap-1.5 py-2 text-xs font-semibold text-white"
           >
-            <Landmark className="h-3.5 w-3.5" /> Vault &amp; Faucet
+            <Landmark className="h-3.5 w-3.5" /> {chainId === "gnoland-1" ? "Escrow Vault" : "Vault & Faucet"}
           </button>
           <button
             type="button"

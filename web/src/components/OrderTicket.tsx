@@ -221,6 +221,7 @@ export function OrderTicket({
     mode === "live" && adenaConnected && nativeUgnot !== null && nativeUgnot < gridEst.estStorageUgnot + 1_000_000;
 
   const needsWalletToSign = mode === "live" && !adenaConnected;
+  const isMainnet = mode === "live" && chainId === "gnoland-1";
 
   // Spot order pre-flight validation
   const spotEmptyBook =
@@ -492,7 +493,7 @@ export function OrderTicket({
                       onClick={onOpenVault}
                       className="mt-1 inline-flex items-center gap-1 font-semibold text-white underline decoration-amber-400/60 underline-offset-2 hover:text-amber-300"
                     >
-                      Open Deposit / Faucet ↗
+                      {isMainnet ? "Open Deposit / Vault ↗" : "Open Deposit / Faucet ↗"}
                     </button>
                   )}
                 </div>
@@ -751,7 +752,8 @@ export function OrderTicket({
           onClick={onOpenVault}
           className="flex w-full items-center justify-center gap-1.5 rounded-md border border-white/[0.12] bg-[#16161a] py-1.5 text-[11px] font-semibold text-white transition hover:border-white/35 hover:bg-[#1e1e24]"
         >
-          <Landmark className="h-3.5 w-3.5" /> Deposit / Withdraw / Faucet
+          <Landmark className="h-3.5 w-3.5" />{" "}
+          {isMainnet ? "Deposit / Withdraw" : "Deposit / Withdraw / Faucet"}
         </button>
       </div>
     </div>

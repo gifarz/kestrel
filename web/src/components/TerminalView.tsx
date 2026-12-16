@@ -42,6 +42,7 @@ import {
   type WalletBalances,
 } from "../lib/gnoClient";
 import { formatChainError } from "../lib/preflight";
+import { fetchLiveSpotPrices, type SpotFeed } from "../lib/spotFeed";
 import { KestrelSimEngine } from "../lib/simEngine";
 import {
   assetLabel,
@@ -127,6 +128,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
   const [liveFlow, setLiveFlow] = useState(false);
   const [rpcHeight, setRpcHeight] = useState<number | null>(null);
   const [rpcLatencyMs, setRpcLatencyMs] = useState<number | null>(null);
+  const [spotFeed, setSpotFeed] = useState<SpotFeed | null>(null);
   const [guideOpen, setGuideOpen] = useState(() => {
     try {
       return window.localStorage.getItem("kestrel_terminal_guide_seen") !== "1";
@@ -327,6 +329,21 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
       window.clearInterval(timer);
     };
   }, [liveClient]);
+
+  // Real-time GNOT & BTC global USD index polling (every 30s)
+  useEffect(() => {
+    let active = true;
+    const pollSpot = async () => {
+      const feed = await fetchLiveSpotPrices();
+      if (active && feed) setSpotFeed(feed);
+    };
+    void pollSpot();
+    const timer = window.setInterval(pollSpot, 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   // Optional Sandbox Autonomous Market Flow (fills resting limit & grid orders live)
   useEffect(() => {
@@ -587,7 +604,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
               }}
               className="text-[#8e8e96] transition hover:text-white"
             >
-              {mode === "live" && chainId === "gnoland-1" ? "Vault & Mint" : "Vault & Faucet"}
+              {mode === "live" && chainId === "gnoland-1" ? "Vault" : "Vault & Faucet"}
             </button>
             <a
               href={`${explorerBase}/r/${namespace}/${dexSubpath}:${activeMarket.id}`}
@@ -780,8 +797,42 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
         {/* Inline Ticker Metrics */}
         <div>
           <div className="text-[10px] text-[#71717a]">Mark</div>
-          <div className="font-mono-num font-semibold text-white">{fmtScaled(activeMarket.lastPrice, priceDecimals)}</div>
+          <div className="font-mono-num font-semibold text-white">
+            {fmtScaled(activeMarket.lastPrice || activeMarket.midPrice, priceDecimals)}
+          </div>
         </div>
+        {spotFeed && (
+          <div>
+            <div className="text-[10px] text-[#71717a]">Live Spot Index</div>
+            <div className="font-mono-num flex items-center gap-1.5 font-medium text-[#e4e4e7]">
+              {activeMarket.id === "kBTC-kUSD" ? (
+                <>
+                  <span>${spotFeed.btcUsd.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                  <span
+                    className={`text-[10px] ${spotFeed.btcChange24h >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"}`}
+                  >
+                    {spotFeed.btcChange24h >= 0 ? "+" : ""}
+                    {spotFeed.btcChange24h.toFixed(1)}%
+                  </span>
+                </>
+              ) : activeMarket.id === "GNOT-kBTC" && spotFeed.gnotUsd > 0 ? (
+                <span>{(spotFeed.gnotUsd / spotFeed.btcUsd).toFixed(7)}</span>
+              ) : spotFeed.gnotUsd > 0 ? (
+                <>
+                  <span>${spotFeed.gnotUsd.toFixed(4)}</span>
+                  <span
+                    className={`text-[10px] ${spotFeed.gnotChange24h >= 0 ? "text-[#22c55e]" : "text-[#ef4444]"}`}
+                  >
+                    {spotFeed.gnotChange24h >= 0 ? "+" : ""}
+                    {spotFeed.gnotChange24h.toFixed(1)}%
+                  </span>
+                </>
+              ) : (
+                <span>—</span>
+              )}
+            </div>
+          </div>
+        )}
         <div>
           <div className="text-[10px] text-[#71717a]">Oracle TWAP</div>
           <div className="font-mono-num font-medium text-[#e4e4e7]">{fmtScaled(activeMarket.twap, priceDecimals)}</div>
