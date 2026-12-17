@@ -125,17 +125,25 @@ export function OrderTicket({
   const parsedQty = Math.round((parseFloat(qtyInput) || 0) * PRICE_SCALE);
   const effectivePx = tab === "market" ? (side === 0 ? market.bestAsk || market.midPrice : market.bestBid || market.midPrice) : alignedPrice;
   const estNotional = Math.floor((effectivePx * parsedQty) / PRICE_SCALE);
-  const refPxForPct = effectivePx || market.midPrice || market.lastPrice;
+  const refPxForPct =
+    tab === "limit"
+      ? parsedPrice || alignedPrice || market.midPrice || market.lastPrice
+      : effectivePx || market.midPrice || market.lastPrice;
   const maxOrderBaseScaled =
     side === 1
       ? baseAvail
       : refPxForPct > 0 && quoteAvail > 0
         ? Math.floor((quoteAvail * 0.995 * PRICE_SCALE) / refPxForPct)
         : 0;
-  const computedPct =
+  const computedPctFloat =
     maxOrderBaseScaled > 0 && parsedQty > 0
-      ? Math.min(100, Math.max(0, Math.round((parsedQty / maxOrderBaseScaled) * 100)))
+      ? Math.min(100, Math.max(0, (parsedQty / maxOrderBaseScaled) * 100))
       : 0;
+  const computedPct = Math.round(computedPctFloat);
+  const pctLabel =
+    computedPctFloat > 0 && computedPctFloat < 1
+      ? `${computedPctFloat.toFixed(1)}%`
+      : `${computedPct}%`;
 
   // Real L2 Book Walk: compute exact Avg Fill Price, Price Impact %, and Maker vs Taker role
   const executionPreview = useMemo(() => {
@@ -413,7 +421,11 @@ export function OrderTicket({
             <div className="mb-2">
               <div className="mb-1 flex items-center justify-between text-[11px] text-[#787880]">
                 <span>Size</span>
-                <span className="font-mono-num text-[10px] text-[#a1a1aa]">{baseSym}</span>
+                <span className="font-mono-num text-[10px] text-[#a1a1aa]">
+                  {parsedQty > 0
+                    ? `${pctLabel} · ≈ ${fmtScaled(estNotional, 2)} ${quoteSym}`
+                    : baseSym}
+                </span>
               </div>
               <div className="relative">
                 <input
@@ -436,11 +448,14 @@ export function OrderTicket({
                 type="range"
                 min={0}
                 max={100}
-                step={1}
-                value={computedPct}
-                onChange={(e) => applyPct(parseInt(e.target.value, 10))}
+                step={0.1}
+                value={computedPctFloat}
+                onChange={(e) => applyPct(parseFloat(e.target.value))}
                 aria-label="Order size percentage"
-                className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-[#222228] accent-white"
+                style={{
+                  background: `linear-gradient(to right, #ffffff 0%, #ffffff ${computedPctFloat}%, #222228 ${computedPctFloat}%, #222228 100%)`,
+                }}
+                className="h-1 w-full cursor-pointer appearance-none rounded-lg accent-white"
               />
               <div className="mt-1 flex justify-between font-mono-num text-[10px] text-[#71717a]">
                 {[0, 25, 50, 75, 100].map((v) => (
