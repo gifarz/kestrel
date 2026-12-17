@@ -10,7 +10,7 @@
 [![Watch Demo](https://img.shields.io/badge/Demo%20Video-YouTube-ef4444?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/hFbsBCBdzkI)
 [![Gno.land Mainnet](https://img.shields.io/badge/Gno.land-gnoland--1%20Mainnet-22c55e?style=for-the-badge)](https://gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/v1/dex)
 [![Gno.land onyx-1](https://img.shields.io/badge/Testnet-onyx--1%20Live-18181b?style=for-the-badge)](https://onyx.testnets.gno.land/r/g1uet8ku029y7m5u0zrpgt3lfm9rzgunwue9djp4/kestrel/dex)
-[![GnoVM Tests](https://img.shields.io/badge/Gno%20v1.8.1%20Tests-26%2F26%20PASS-ffffff?style=for-the-badge&labelColor=18181b)](contracts/)
+[![GnoVM Tests](https://img.shields.io/badge/Gno%20v1.9.0%20Tests-26%2F26%20PASS-ffffff?style=for-the-badge&labelColor=18181b)](contracts/)
 [![DoraHacks BUIDL](https://img.shields.io/badge/Gnome%20Tavern-DoraHacks-f97316?style=for-the-badge)](https://dorahacks.io/build/54308)
 
 <p>
@@ -32,7 +32,7 @@
 
 ## Overview
 
-**Kestrel** is a fully on-chain spot Central Limit Order Book (CLOB) built natively for **GnoVM** (`gno v1.8.1`). Instead of relying on off-chain sequencers, opaque indexers, or rigid AMM curves, Kestrel pairs `O(log N)` AVL price-time priority matching with **Gno-native typed cross-realm Go Hook Realms** (`cross(cur)`), zero-dust escrow vaults, 1-transaction atomic grid market making, on-chain `gnoweb` SVG depth charts, an **AI Market-Maker MCP Server**, and an automated **MM Liquidity Keeper**.
+**Kestrel** is a fully on-chain spot Central Limit Order Book (CLOB) built natively for **GnoVM** (`gno v1.9.0`). Instead of relying on off-chain sequencers, opaque indexers, or rigid AMM curves, Kestrel pairs `O(log N)` AVL price-time priority matching with **Gno-native typed cross-realm Go Hook Realms** (`cross(cur)`), zero-dust escrow vaults, 1-transaction atomic grid market making, on-chain `gnoweb` SVG depth charts, an **AI Market-Maker MCP Server**, and an automated **MM Liquidity Keeper**.
 
 <table>
   <tr>
@@ -113,7 +113,7 @@ flowchart LR
 | **Typed Cross-Realm Go Hooks** | Any external Gno Realm implementing `hook.MarketHook` (`BeforeOrder`, `AfterTrade`) attaches directly to a Kestrel market over `cross(cur)` — zero ABI encoding, zero JSON serialization overhead. |
 | **VolGuard & LoyaltyVIP Live** | Two distinct Hook Realms run simultaneously on the same DEX: **VolGuard** dynamically scales taker fees (`5 → 35 bps`) and maker rebates (`-2 → -5 bps`) via EWMA volatility with a `±25%` circuit breaker; **LoyaltyVIP** tracks cumulative trader volume (`Bronze → Diamond`) for up to `-6 bps` maker rebates. |
 | **`O(log N)` AVL Matching Engine** | Built on `gno.land/p/nt/avl/v0` with 20-char zero-padded price keys, strict FIFO tick queues, **GTC / IOC / FOK / Post-Only (ALO)** time-in-force, **Self-Trade Prevention (STP)**, block-weighted **TWAP Oracle**, and bounded trade ring buffers (`MaxRecentTrades = 128`). |
-| **Zero-Dust Vault Security (v1.8.1)** | Native `ugnot` deposits enforce `cur.Previous().IsUserCall()`, `unsafe.OriginSend()`, and live `banker.NewReadonlyBanker()` checks; GRC20 deposits enforce `grc20.IsCanonicalTeller(teller)`; `CheckSolvency()` proves `held >= totalAccounted` to the exact integer unit. |
+| **Zero-Dust Vault Security (v1.9.0)** | Native `ugnot` deposits enforce `cur.Previous().IsUserCall()`, `unsafe.OriginSend()`, and live `banker.NewReadonlyBanker()` checks; GRC20 deposits enforce `grc20.IsCanonicalTeller(teller)`; `CheckSolvency()` proves `held >= totalAccounted` to the exact integer unit. |
 | **1-TX Atomic Grid Market Making** | `PlaceGridOrders(marketID, lower, upper, levels, qty)` deploys 2–20 symmetric Post-Only bid/ask levels in a single transaction. |
 | **Institutional Trading Terminal** | TradingView `lightweight-charts` v5 with resting order lines, stepped HTML-axis Depth Chart, tick grouping, L2 slippage calculator, persistent Adena Wallet modal, 1-tx atomic Faucet-to-Vault minting, `Ctrl+K` Command Palette, On-Chain Proof drawer, and zero-wallet **Sandbox Mode**. |
 | **AI Copilot MCP & MM Keeper** | 6-tool Model Context Protocol server (`mcp-server/`) for AI market-making agents plus a zero-dependency automated liquidity keeper (`scripts/mm-keeper.mjs`) that continuously replenishes post-only bid/ask ladders on `onyx-1` or `gnoland-1`. |
@@ -126,7 +126,7 @@ flowchart LR
 
 ---
 
-## Verified Gno v1.8.1 Test Suite (`26 / 26 PASS`)
+## Verified Gno v1.9.0 Test Suite (`26 / 26 PASS`)
 
 | Package / Realm | Passing | Coverage Highlights |
 | :--- | :---: | :--- |
@@ -173,7 +173,7 @@ npm run dev
 ```
 Open `http://localhost:5173`. Trade immediately in **Sandbox Mode** with zero setup, or switch to **Live `onyx-1`** and connect **Adena Wallet** (claim free `onyx-1` GNOT at [`faucet.gno.land`](https://faucet.gno.land), then use the 1-click **Vault & Faucet** modal for `kUSD` / `kBTC`).
 
-### 2. Run the Gno v1.8.1 Test Suite
+### 2. Run the Gno v1.9.0 Test Suite
 ```bash
 cd contracts
 gno test -v ./...

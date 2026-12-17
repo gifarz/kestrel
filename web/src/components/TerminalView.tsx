@@ -1325,7 +1325,7 @@ export function TerminalView({ initialMarketId = "GNOT-kUSD", onBackHome }: Term
           <button type="button" onClick={() => setCmdOpen(true)} className="hidden hover:text-white sm:inline">
             Ctrl+K
           </button>
-          <span className="hidden sm:inline">GnoVM v1.8.1</span>
+          <span className="hidden sm:inline">GnoVM v1.9.0</span>
           <a
             href={`${explorerBase}/r/${namespace}/${dexSubpath}`}
             target="_blank"

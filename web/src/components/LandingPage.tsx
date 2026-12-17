@@ -49,7 +49,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Where can I inspect the live smart contracts on Gno.land Mainnet?",
-    a: "All eight Gno v1.8.1 packages and realms (tickmath, hook, orderbook, tokens, volhook, loyaltyhook, hookfactory, dex) are deployed on Gno.land Mainnet (gnoland-1) with 26/26 passing GnoVM tests and native gnoweb SVG depth charts.",
+    a: "All eight Gno v1.9.0 packages and realms (tickmath, hook, orderbook, tokens, volhook, loyaltyhook, hookfactory, dex) are deployed on Gno.land Mainnet (gnoland-1) with 26/26 passing GnoVM tests and native gnoweb SVG depth charts.",
   },
 ];
 
@@ -890,7 +890,7 @@ export function LandingPage({ onLaunchTerminal }: LandingPageProps) {
                 <div className="animate-marquee gap-12 text-xs font-semibold tracking-[0.18em] text-[#71717a] uppercase">
                   {[0, 1].map((dup) => (
                     <div key={dup} className="flex shrink-0 items-center gap-12 pr-12">
-                      <span>GnoVM v1.8.1</span>
+                      <span>GnoVM v1.9.0</span>
                       <span className="text-white/20">·</span>
                       <span>AVL CLOB</span>
                       <span className="text-white/20">·</span>
