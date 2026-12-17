@@ -83,7 +83,6 @@ export function OrderTicket({
   const [tif, setTif] = useState<OrderTIF>(0);
   const [priceInput, setPriceInput] = useState("");
   const [qtyInput, setQtyInput] = useState("5");
-  const [pctSlider, setPctSlider] = useState(0);
 
   const [gridLower, setGridLower] = useState("");
   const [gridUpper, setGridUpper] = useState("");
@@ -103,7 +102,6 @@ export function OrderTicket({
     if (!selectedPrice) {
       setQtyInput(market.id === "kBTC-kUSD" ? "0.02" : "5");
       setGridQty(market.id === "kBTC-kUSD" ? "0.01" : "2");
-      setPctSlider(0);
     }
   }, [market.id, market.midPrice, market.lastPrice, selectedPrice, priceDecimals]);
 
@@ -127,6 +125,17 @@ export function OrderTicket({
   const parsedQty = Math.round((parseFloat(qtyInput) || 0) * PRICE_SCALE);
   const effectivePx = tab === "market" ? (side === 0 ? market.bestAsk || market.midPrice : market.bestBid || market.midPrice) : alignedPrice;
   const estNotional = Math.floor((effectivePx * parsedQty) / PRICE_SCALE);
+  const refPxForPct = effectivePx || market.midPrice || market.lastPrice;
+  const maxOrderBaseScaled =
+    side === 1
+      ? baseAvail
+      : refPxForPct > 0 && quoteAvail > 0
+        ? Math.floor((quoteAvail * 0.995 * PRICE_SCALE) / refPxForPct)
+        : 0;
+  const computedPct =
+    maxOrderBaseScaled > 0 && parsedQty > 0
+      ? Math.min(100, Math.max(0, Math.round((parsedQty / maxOrderBaseScaled) * 100)))
+      : 0;
 
   // Real L2 Book Walk: compute exact Avg Fill Price, Price Impact %, and Maker vs Taker role
   const executionPreview = useMemo(() => {
@@ -180,7 +189,6 @@ export function OrderTicket({
   };
 
   const applyPct = (pctInt: number) => {
-    setPctSlider(pctInt);
     const pct = pctInt / 100;
     const px = effectivePx || market.midPrice || market.lastPrice;
     if (side === 0) {
@@ -412,10 +420,7 @@ export function OrderTicket({
                   type="text"
                   inputMode="decimal"
                   value={qtyInput}
-                  onChange={(e) => {
-                    setQtyInput(sanitizeDecimal(e.target.value));
-                    setPctSlider(0);
-                  }}
+                  onChange={(e) => setQtyInput(sanitizeDecimal(e.target.value))}
                   className="font-mono-num h-8 w-full rounded-md border border-white/[0.1] bg-[#08080a] px-2.5 pr-12 text-xs text-white outline-none focus:border-white/50"
                   required
                 />
@@ -431,8 +436,8 @@ export function OrderTicket({
                 type="range"
                 min={0}
                 max={100}
-                step={5}
-                value={pctSlider}
+                step={1}
+                value={computedPct}
                 onChange={(e) => applyPct(parseInt(e.target.value, 10))}
                 aria-label="Order size percentage"
                 className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-[#222228] accent-white"
@@ -443,7 +448,7 @@ export function OrderTicket({
                     key={v}
                     type="button"
                     onClick={() => applyPct(v)}
-                    className={`transition hover:text-white ${pctSlider === v && v > 0 ? "font-semibold text-white" : ""}`}
+                    className={`transition hover:text-white ${computedPct === v && v > 0 ? "font-semibold text-white" : ""}`}
                   >
                     {v}%
                   </button>
